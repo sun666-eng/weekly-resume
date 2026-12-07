@@ -239,7 +239,7 @@ const businessErrorMessages: Record<string, MessageDescriptor> = {
 	AGENT_ATTACHMENTS_UNAVAILABLE: msg`One or more attachments are unavailable or already linked to a message.`,
 	AGENT_ATTACHMENT_TOO_LARGE: msg`That file is too large. The limit is 25MB per attachment.`,
 	AGENT_THREAD_STORAGE_FULL: msg`This conversation's attachment storage is full. Delete some attachments first.`,
-	AGENT_ENVIRONMENT_UNAVAILABLE: msg`The AI agent workspace is unavailable because REDIS_URL or ENCRYPTION_SECRET is not configured.`,
+	AGENT_ENVIRONMENT_UNAVAILABLE: msg`The AI assistant service is unavailable. Please try again later.`,
 	AGENT_QUESTION_NOT_FOUND: msg`The question to answer could not be found.`,
 	AGENT_RESPONSE_ALREADY_HANDLED: msg`This response was already handled.`,
 	AGENT_REVIEW_LOCKED: msg`Review settings cannot change while a task is active.`,
@@ -257,7 +257,7 @@ const businessErrorMessages: Record<string, MessageDescriptor> = {
 	AI_FREE_QUOTA_EXCEEDED: msg`Your free AI quota is used up for today. Try again tomorrow or connect your own API key in Settings.`,
 	AI_PROVIDER_UNAVAILABLE: msg`No tested AI provider is available.`,
 	AI_PROVIDER_NOT_CONFIGURED: msg`No AI provider is configured. Add one in Settings → Integrations to use AI features.`,
-	AI_ENCRYPTION_UNAVAILABLE: msg`AI providers are unavailable because ENCRYPTION_SECRET is not configured.`,
+	AI_ENCRYPTION_UNAVAILABLE: msg`Secure storage for personal AI keys is unavailable. Please contact the site administrator.`,
 	AI_REQUEST_INVALID: msg`Invalid resume data structure`,
 	AI_RESPONSE_INVALID: msg`The AI response could not be parsed.`,
 	// applications

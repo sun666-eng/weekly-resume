@@ -945,9 +945,14 @@ const threadSummarySelection = {
 };
 
 // ponytail: shared select used at first-look and at race-fallback in getOrCreateForResume
-async function findActiveThreadForResume(input: { userId: string; resumeId: string }) {
+type ResumeThreadInput = { userId: string; resumeId: string; aiProviderId?: string };
+async function findActiveThreadForResume(input: ResumeThreadInput) {
 	const [thread] = await db
-		.select(threadSummarySelection)
+		.select({
+			...threadSummarySelection,
+			providerEnabled: schema.aiProvider.enabled,
+			providerTestStatus: schema.aiProvider.testStatus,
+		})
 		.from(schema.agentThread)
 		.leftJoin(schema.resume, eq(schema.agentThread.workingResumeId, schema.resume.id))
 		.leftJoin(schema.aiProvider, eq(schema.agentThread.aiProviderId, schema.aiProvider.id))
@@ -963,6 +968,48 @@ async function findActiveThreadForResume(input: { userId: string; resumeId: stri
 		.orderBy(desc(schema.agentThread.lastMessageAt))
 		.limit(1);
 	return thread;
+}
+
+function selectThreadProvider(input: { userId: string; aiProviderId?: string | undefined }) {
+	return input.aiProviderId
+		? aiProvidersService.getRunnableById({ id: input.aiProviderId, userId: input.userId })
+		: aiProvidersService.getDefaultRunnable({ userId: input.userId });
+}
+
+async function reuseResumeThread(
+	existing: NonNullable<Awaited<ReturnType<typeof findActiveThreadForResume>>>,
+	input: ResumeThreadInput,
+) {
+	const personalRequested = input.aiProviderId && input.aiProviderId !== SYSTEM_AI_PROVIDER_ID;
+	const shouldSwitch = existing.aiProviderId
+		? !existing.providerEnabled || existing.providerTestStatus !== "success"
+		: personalRequested || !getSystemAiConfig();
+	if (!shouldSwitch || (existing.activeRunId && !isStaleAgentRun(existing))) return toThreadSummary(existing);
+
+	const provider = await selectThreadProvider(
+		input.aiProviderId === existing.aiProviderId ? { userId: input.userId } : input,
+	);
+	if (!provider) return toThreadSummary(existing);
+	const aiProviderId = provider.id === SYSTEM_AI_PROVIDER_ID ? null : provider.id;
+	const table = schema.agentThread;
+	const [updated] = await db
+		.update(table)
+		.set({ aiProviderId })
+		.where(
+			and(
+				eq(table.id, existing.id),
+				eq(table.userId, input.userId),
+				eq(table.status, "active"),
+				isNull(table.deletedAt),
+				existing.aiProviderId ? eq(table.aiProviderId, existing.aiProviderId) : isNull(table.aiProviderId),
+				existing.activeRunId ? eq(table.activeRunId, existing.activeRunId) : isNull(table.activeRunId),
+			),
+		)
+		.returning();
+	if (updated) return toThreadSummary({ ...updated, resumeName: existing.resumeName, providerLabel: provider.label });
+	const current = await findActiveThreadForResume(input);
+	if (!current) throw new ORPCError("NOT_FOUND");
+	return toThreadSummary(current);
 }
 
 export const agentService = {
@@ -984,9 +1031,7 @@ export const agentService = {
 		create: async (input: CreateThreadInput) => {
 			assertAgentEnvironment();
 
-			const selectedProvider = input.aiProviderId
-				? await aiProvidersService.getRunnableById({ id: input.aiProviderId, userId: input.userId })
-				: await aiProvidersService.getDefaultRunnable({ userId: input.userId });
+			const selectedProvider = await selectThreadProvider(input);
 
 			if (!selectedProvider) throw new ORPCError("AI_PROVIDER_UNAVAILABLE", { status: 400 });
 
@@ -1014,15 +1059,13 @@ export const agentService = {
 		// In-resume assistant threads edit the open resume directly (working === source === resumeId), so the
 		// builder's resume-update subscription applies the agent's patches live. Reuses the latest active thread
 		// for that resume rather than accumulating a new thread on every panel open.
-		getOrCreateForResume: async (input: { userId: string; resumeId: string; aiProviderId?: string }) => {
+		getOrCreateForResume: async (input: ResumeThreadInput) => {
 			assertAgentEnvironment();
 
 			const existing = await findActiveThreadForResume(input);
-			if (existing) return toThreadSummary(existing);
+			if (existing) return reuseResumeThread(existing, input);
 
-			const selectedProvider = input.aiProviderId
-				? await aiProvidersService.getRunnableById({ id: input.aiProviderId, userId: input.userId })
-				: await aiProvidersService.getDefaultRunnable({ userId: input.userId });
+			const selectedProvider = await selectThreadProvider(input);
 
 			if (!selectedProvider) throw new ORPCError("AI_PROVIDER_UNAVAILABLE", { status: 400 });
 
@@ -1045,7 +1088,7 @@ export const agentService = {
 			if (!thread) {
 				const raced = await findActiveThreadForResume(input);
 				if (!raced) throw new Error("AGENT_THREAD_CREATE_FAILED");
-				return toThreadSummary(raced);
+				return reuseResumeThread(raced, input);
 			}
 
 			return toThreadSummary({ ...thread, resumeName: resume.name, providerLabel: selectedProvider.label });
@@ -1070,7 +1113,7 @@ export const agentService = {
 				thread.activeRunStartedAt = null;
 			}
 
-			const [messages, actions, attachments, resume] = await Promise.all([
+			const [messages, actions, attachments, resume, providerAvailable] = await Promise.all([
 				listThreadMessages({ threadId: input.id, userId: input.userId }),
 				db
 					.select()
@@ -1085,6 +1128,23 @@ export const agentService = {
 				thread.workingResumeId
 					? resumeService.getById({ id: thread.workingResumeId, userId: input.userId }).catch(() => null)
 					: null,
+				thread.status === "archived"
+					? false
+					: thread.aiProviderId
+						? db
+								.select({ id: schema.aiProvider.id })
+								.from(schema.aiProvider)
+								.where(
+									and(
+										eq(schema.aiProvider.id, thread.aiProviderId),
+										eq(schema.aiProvider.userId, input.userId),
+										eq(schema.aiProvider.enabled, true),
+										eq(schema.aiProvider.testStatus, "success"),
+									),
+								)
+								.limit(1)
+								.then((rows) => rows.length > 0)
+						: Boolean(getSystemAiConfig()),
 			]);
 
 			return {
@@ -1094,11 +1154,7 @@ export const agentService = {
 				attachments: attachments.map(toAttachment),
 				resume,
 				isReadOnly:
-					thread.status === "archived" ||
-					!thread.workingResumeId ||
-					(!thread.aiProviderId && !getSystemAiConfig()) ||
-					!resume ||
-					!!resume.isLocked,
+					thread.status === "archived" || !thread.workingResumeId || !providerAvailable || !resume || !!resume.isLocked,
 			};
 		},
 

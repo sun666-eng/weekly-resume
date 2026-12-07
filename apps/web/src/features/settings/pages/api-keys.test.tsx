@@ -9,8 +9,8 @@ import { ConfirmDialogProvider } from "@/hooks/use-confirm";
 
 const listApiKeys = vi.hoisted(() => vi.fn());
 
-vi.mock("@/libs/auth/client", () => ({
-	authClient: { apiKey: { list: listApiKeys } },
+vi.mock("@/libs/auth/api-key-client", () => ({
+	apiKeys: { list: listApiKeys },
 }));
 
 i18n.loadAndActivate({ locale: "en", messages: {} });

@@ -1,9 +1,14 @@
 // @vitest-environment happy-dom
 
-import { describe, expect, it } from "vitest";
-import { strToU8, zipSync } from "fflate";
+import { describe, expect, it, vi } from "vitest";
+import { strToU8, unzipSync, zipSync } from "fflate";
 import { parseResumeText } from "@reactive-resume/import/plain-text";
 import { extractDocxText, extractWordXmlText } from "./docx-text";
+
+vi.mock("fflate", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("fflate")>();
+	return { ...actual, unzipSync: vi.fn(actual.unzipSync) };
+});
 
 const namespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const p = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
@@ -80,19 +85,35 @@ describe("basic Word extraction", () => {
 		const archive = new File([zipSync({ "word/document.xml": utf16 }) as Uint8Array<ArrayBuffer>], "utf16.docx");
 		expect(await extractDocxText(archive)).toBe("中文编码");
 	});
-	it("reads referenced headers and footers once, ignoring orphan and external references", async () => {
+	it.each([
+		["header1.xml", "/word/footer1.xml"],
+		["./header1.xml", "./footer1.xml"],
+	])("reads %s and %s once, ignoring orphan and external references", async (header, footer) => {
 		const xml = document(
 			`${p("教育背景")}<w:sectPr xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:headerReference r:id="h1"/><w:headerReference r:id="h1"/><w:headerReference r:id="external"/><w:footerReference r:id="f1"/></w:sectPr>`,
 		);
 		const archive = file(xml, {
 			"word/_rels/document.xml.rels": strToU8(
-				'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="h1" Target="header1.xml"/><Relationship Id="f1" Target="/word/footer1.xml"/><Relationship Id="external" Target="https://example.test/private" TargetMode="External"/></Relationships>',
+				`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="h1" Target="${header}"/><Relationship Id="f1" Target="${footer}"/><Relationship Id="external" Target="https://example.test/private" TargetMode="External"/></Relationships>`,
 			),
 			"word/header1.xml": strToU8(`<w:hdr xmlns:w="${namespace}">${p("姓名：虚构页眉")}</w:hdr>`),
 			"word/footer1.xml": strToU8(`<w:ftr xmlns:w="${namespace}">${p("补充说明")}</w:ftr>`),
 			"word/header2.xml": strToU8(`<w:hdr xmlns:w="${namespace}">${p("孤立旧页眉")}</w:hdr>`),
 		});
 		expect(await extractDocxText(archive)).toBe("姓名：虚构页眉\n教育背景\n补充说明");
+	});
+	it("keeps a name in the body and contact details in a header headed only by a document title", async () => {
+		const xml = document(
+			`${p("林知禾")}${p("软件工程师")}<w:sectPr xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:headerReference r:id="h1"/></w:sectPr>`,
+		);
+		const archive = file(xml, {
+			"word/_rels/document.xml.rels": strToU8(
+				'<Relationships><Relationship Id="h1" Target="header1.xml"/></Relationships>',
+			),
+			"word/header1.xml": strToU8(`<w:hdr xmlns:w="${namespace}">${p("简历")}${p("test@example.invalid")}</w:hdr>`),
+		});
+		const data = parseResumeText(await extractDocxText(archive));
+		expect(data.basics).toMatchObject({ name: "林知禾", email: "test@example.invalid" });
 	});
 	it.each(["not a zip", "PK\u0003\u0004broken"])("rejects corrupt archives: %s", async (bytes) => {
 		await expect(extractDocxText(new File([bytes], "broken.docx"))).rejects.toThrow("not a readable DOCX");
@@ -119,6 +140,49 @@ describe("basic Word extraction", () => {
 		await expect(extractDocxText(file(document(p("x".repeat(2 * 1024 * 1024)))))).rejects.toThrow(
 			"not a readable DOCX",
 		);
+	});
+	it.each(["word/header1.xml", "word/footer1.xml", "word/_rels/document.xml.rels"])(
+		"includes %s in the shared XML byte budget",
+		async (part) => {
+			const archive = file(document(p("body")), { [part]: new Uint8Array(2 * 1024 * 1024) });
+			await expect(extractDocxText(archive)).rejects.toThrow("not a readable DOCX");
+		},
+	);
+	it.each(["word/document.xml", "word/_rels/document.xml.rels", "word/header1.xml", "word/footer1.xml"])(
+		"checks the bytes actually inflated for %s against the directory",
+		async (part) => {
+			const archive = file(document(p("body")), part === "word/document.xml" ? {} : { [part]: strToU8("<sample/>") });
+			const { unzipSync: readDirectory } = await vi.importActual<typeof import("fflate")>("fflate");
+			const directory = vi
+				.mocked(unzipSync)
+				.mockClear()
+				.mockImplementationOnce((bytes, options) =>
+					readDirectory(bytes, {
+						filter: (entry) => options?.filter?.(entry.name === part ? { ...entry, originalSize: 1 } : entry) ?? true,
+					}),
+				);
+			await expect(extractDocxText(archive)).rejects.toThrow("not a readable DOCX");
+			expect(directory).toHaveBeenCalledOnce();
+		},
+	);
+	it("stops before reading an already cancelled selection", async () => {
+		const archive = file(document(p("body")));
+		const read = vi.spyOn(archive, "arrayBuffer");
+		await expect(extractDocxText(archive, AbortSignal.abort())).rejects.toMatchObject({ name: "AbortError" });
+		expect(read).not.toHaveBeenCalled();
+	});
+	it("propagates cancellation while the file is being read", async () => {
+		const archive = file(document(p("body")));
+		const controller = new AbortController();
+		const abortRead = vi.spyOn(FileReader.prototype, "abort");
+		try {
+			const task = extractDocxText(archive, controller.signal);
+			controller.abort();
+			await expect(task).rejects.toBe(controller.signal.reason);
+			expect(abortRead).toHaveBeenCalledOnce();
+		} finally {
+			abortRead.mockRestore();
+		}
 	});
 	it("rejects large source files before reading them", async () => {
 		const archive = new File([], "large.docx");

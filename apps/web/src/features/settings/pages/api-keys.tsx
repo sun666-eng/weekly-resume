@@ -8,7 +8,7 @@ import { Separator } from "@reactive-resume/ui/components/separator";
 import { toast } from "@reactive-resume/ui/components/toast";
 import { useDialogStore } from "@/dialogs/store";
 import { useConfirm } from "@/hooks/use-confirm";
-import { authClient } from "@/libs/auth/client";
+import { apiKeys as apiKeyClient } from "@/libs/auth/api-key-client";
 import { getLocalizedErrorMessage } from "@/libs/error-message";
 
 export function ApiKeysSettingsPage() {
@@ -18,7 +18,7 @@ export function ApiKeysSettingsPage() {
 
 	const { data: apiKeys = [] } = useQuery({
 		queryKey: ["auth", "api-keys"],
-		queryFn: () => authClient.apiKey.list(),
+		queryFn: () => apiKeyClient.list(),
 		select: ({ data }) => {
 			if (!data) return [];
 
@@ -45,7 +45,7 @@ export function ApiKeysSettingsPage() {
 
 		const toastId = toast.add({ type: "loading", description: t`Deleting your API key...` });
 
-		const { error } = await authClient.apiKey.delete({ keyId: id });
+		const { error } = await apiKeyClient.delete({ keyId: id });
 
 		if (error) {
 			toast.add({

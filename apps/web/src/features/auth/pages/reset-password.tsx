@@ -13,6 +13,7 @@ import { toast } from "@reactive-resume/ui/components/toast";
 import { authClient } from "@/libs/auth/client";
 import { useAppForm } from "@/libs/tanstack-form";
 import { getAuthErrorMessage, isInvalidResetTokenError } from "../error-message";
+import { keepAuthSearch } from "../redirect";
 
 const formSchema = z.object({
 	password: z
@@ -64,7 +65,7 @@ export function ResetPasswordPage({ token, error }: Props) {
 					description: t`Your password has been reset. You can now sign in with your new password.`,
 					id: toastId,
 				});
-				void navigate({ to: "/auth/login", replace: true });
+				void navigate({ to: "/auth/login", search: keepAuthSearch, replace: true });
 			} catch {
 				toast.add({
 					type: "error",
@@ -98,11 +99,11 @@ export function ResetPasswordPage({ token, error }: Props) {
 					</AlertDescription>
 				</Alert>
 				<div className="grid gap-3">
-					<Button nativeButton={false} render={<Link to="/auth/forgot-password" />}>
+					<Button nativeButton={false} render={<Link to="/auth/forgot-password" search={keepAuthSearch} />}>
 						<Trans>Request a new password reset</Trans>
 						<ArrowRightIcon />
 					</Button>
-					<Link to="/auth/login" className={buttonVariants({ variant: "secondary" })}>
+					<Link to="/auth/login" search={keepAuthSearch} className={buttonVariants({ variant: "secondary" })}>
 						<Trans>Back to sign in</Trans>
 					</Link>
 				</div>

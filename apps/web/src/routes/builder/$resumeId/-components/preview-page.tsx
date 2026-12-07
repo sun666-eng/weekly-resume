@@ -10,6 +10,8 @@ import { toast } from "@reactive-resume/ui/components/toast";
 import { LoadingScreen } from "@/components/layout/loading-screen";
 import { useResumeData } from "@/features/resume/builder/draft";
 import { buildPreviewSampleResumeData, isResumeContentBlank } from "@/features/resume/builder/empty-preview-sample";
+import { useGuestEditor } from "@/features/resume/guest/context";
+import { guestStatuses } from "@/features/resume/guest/copy";
 import { ResumePreview } from "@/features/resume/preview/preview";
 import { BuilderDock } from "./dock";
 import { DEFAULT_BUILDER_PREVIEW_PAGE_LAYOUT, getNextBuilderPreviewPageLayout } from "./page-layout";
@@ -120,6 +122,7 @@ function PreviewViewport({ pageLayout, onTogglePageLayout }: PreviewViewportProp
 export function PreviewPage() {
 	const { i18n } = useLingui();
 	const resumeData = useResumeData();
+	const guest = useGuestEditor();
 	const [pageLayout, setPageLayout] = useState(DEFAULT_BUILDER_PREVIEW_PAGE_LAYOUT);
 	const [samplePreviewEnabled, setSamplePreviewEnabled] = useState(false);
 	const isBlank = isResumeContentBlank(resumeData);
@@ -130,9 +133,12 @@ export function PreviewPage() {
 	);
 
 	useHotkey("Mod+S", () => {
+		const failed = guest?.status.startsWith("暂存失败");
 		toast.add({
-			type: "info",
-			description: t`Your changes are saved automatically.`,
+			type: failed ? "error" : "info",
+			description: failed
+				? i18n._(guestStatuses["暂存失败：可以取回本机备份"])
+				: t`Your changes are saved automatically.`,
 			id: "auto-save",
 		});
 	});

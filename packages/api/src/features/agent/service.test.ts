@@ -102,7 +102,13 @@ vi.mock("@reactive-resume/db/schema", () => ({
 		updatedAt: "resume.updated_at",
 		isLocked: "resume.is_locked",
 	},
-	aiProvider: { label: "ai_provider.label", id: "ai_provider.id" },
+	aiProvider: {
+		label: "ai_provider.label",
+		id: "ai_provider.id",
+		userId: "ai_provider.user_id",
+		enabled: "ai_provider.enabled",
+		testStatus: "ai_provider.test_status",
+	},
 }));
 
 vi.mock("drizzle-orm", () => ({
@@ -644,7 +650,95 @@ function selectForUpdateResult(rows: unknown[]) {
 	return { from };
 }
 
+describe("in-place assistant provider selection", () => {
+	const input = { userId: "user-1", resumeId: "resume-1", aiProviderId: "personal" };
+	const selectThread = (thread: ReturnType<typeof buildActiveThread>) => {
+		const query = {
+			from: () => query,
+			leftJoin: () => query,
+			where: () => query,
+			orderBy: () => query,
+			limit: async () => [thread],
+		};
+		return query;
+	};
+	it.each([null, "disabled", "test-failed"])(
+		"reuses and rebinds a thread from %s to a tested personal provider",
+		async (old) => {
+			const { agentService } = await import("./service");
+			const thread = buildActiveThread({
+				aiProviderId: old,
+				providerEnabled: old === "test-failed",
+				providerTestStatus: old === "test-failed" ? "failure" : "success",
+			});
+			dbMock.select.mockReturnValue(selectThread(thread));
+			const where = vi.fn(() => ({ returning: async () => [{ ...thread, aiProviderId: "personal" }] }));
+			const set = vi.fn(() => ({ where }));
+			dbMock.update.mockReturnValue({ set });
+			aiProvidersServiceMock.getRunnableById.mockResolvedValue({ id: "personal", label: "My model" });
+			const result = await agentService.threads.getOrCreateForResume(input);
+			expect(aiProvidersServiceMock.getRunnableById).toHaveBeenCalledWith({ id: "personal", userId: "user-1" });
+			expect(result).toMatchObject({ id: thread.id, aiProviderId: "personal", providerLabel: "My model" });
+			expect(set).toHaveBeenCalledWith({ aiProviderId: "personal" });
+			expect(where.mock.calls[0]).toEqual([
+				expect.objectContaining({
+					conditions: expect.arrayContaining([{ type: "isNull", value: "agent_threads.active_run_id" }]),
+				}),
+			]);
+			expect(dbMock.insert).not.toHaveBeenCalled();
+			expect(reserveQuotaMock).not.toHaveBeenCalled();
+		},
+	);
+	it("reads the winning binding when another request starts a run before the switch", async () => {
+		const { agentService } = await import("./service");
+		dbMock.select
+			.mockReturnValueOnce(selectThread(buildActiveThread({ aiProviderId: null })))
+			.mockReturnValueOnce(selectThread(buildActiveThread({ aiProviderId: "winner", activeRunId: "run" })));
+		aiProvidersServiceMock.getRunnableById.mockResolvedValue({ id: "personal", label: "Personal" });
+		dbMock.update.mockReturnValue({ set: () => ({ where: () => ({ returning: async () => [] }) }) });
+		expect(await agentService.threads.getOrCreateForResume(input)).toMatchObject({
+			aiProviderId: "winner",
+			activeRunId: "run",
+		});
+	});
+	it.each([
+		{ aiProviderId: null, activeRunId: "running" },
+		{ aiProviderId: "existing", providerEnabled: true, providerTestStatus: "success" },
+	])("preserves a busy or healthy binding", async (fields) => {
+		const { agentService } = await import("./service");
+		dbMock.select.mockReturnValue(selectThread(buildActiveThread(fields)));
+		expect(await agentService.threads.getOrCreateForResume(input)).toMatchObject({ aiProviderId: fields.aiProviderId });
+		expect(dbMock.update).not.toHaveBeenCalled();
+		expect(aiProvidersServiceMock.getRunnableById).not.toHaveBeenCalled();
+	});
+});
+
 describe("agentService.threads.get", () => {
+	it.each([true, false])(
+		"checks ownership, enabled state and test success before allowing writes (runnable=%s)",
+		async (runnable) => {
+			const { agentService } = await import("./service");
+			const provider = selectLimitResult(runnable ? [{ id: "provider-1" }] : []);
+			dbMock.select
+				.mockReturnValueOnce(selectLimitResult([buildActiveThread()]))
+				.mockReturnValueOnce(selectOrderByResult([]))
+				.mockReturnValueOnce(selectOrderByResult([]))
+				.mockReturnValueOnce(selectOrderByResult([]))
+				.mockReturnValueOnce(provider);
+			resumeServiceMock.getById.mockResolvedValue({ id: "resume-1", isLocked: false });
+			const detail = await agentService.threads.get({ id: "thread-1", userId: "user-1" });
+			expect(detail.isReadOnly).toBe(!runnable);
+			expect(provider.from().where).toHaveBeenCalledWith(
+				expect.objectContaining({
+					conditions: expect.arrayContaining([
+						{ type: "eq", left: "ai_provider.user_id", right: "user-1" },
+						{ type: "eq", left: "ai_provider.enabled", right: true },
+						{ type: "eq", left: "ai_provider.test_status", right: "success" },
+					]),
+				}),
+			);
+		},
+	);
 	beforeEach(() => {
 		vi.clearAllMocks();
 	});

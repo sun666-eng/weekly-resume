@@ -24,7 +24,7 @@ import {
 	XIcon,
 } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
 	lastAssistantMessageIsCompleteWithApprovalResponses,
 	lastAssistantMessageIsCompleteWithToolCalls,
@@ -144,7 +144,7 @@ export type AgentChatProps = {
 	threadId: string;
 	initialMessages: UIMessage[];
 	isReadOnly: boolean;
-	readOnlyReason: "archived" | "missing" | null;
+	readOnlyReason: "archived" | "missing" | "quota" | null;
 	threadStatus: string;
 	reviewPatches: boolean;
 	activeRunId: string | null;
@@ -154,10 +154,7 @@ export type AgentChatProps = {
 	onClose?: () => void;
 };
 
-type AgentChatReadOnlyBannerProps = {
-	isReadOnly: boolean;
-	readOnlyReason: "archived" | "missing" | null;
-};
+type AgentChatReadOnlyBannerProps = Pick<AgentChatProps, "isReadOnly" | "readOnlyReason">;
 
 type AgentChatMessagesProps = {
 	actionsById: Map<string, AgentAction>;
@@ -875,6 +872,7 @@ export function AgentChat({
 		await Promise.all([
 			queryClient.invalidateQueries({ queryKey: orpc.agent.threads.list.queryKey() }),
 			queryClient.invalidateQueries({ queryKey: orpc.agent.threads.get.queryKey({ input: { id: threadId } }) }),
+			queryClient.invalidateQueries({ queryKey: orpc.aiProviders.list.queryKey() }),
 		]);
 	}, [queryClient, threadId]);
 
@@ -1249,7 +1247,12 @@ function AgentChatReadOnlyBanner({ isReadOnly, readOnlyReason }: AgentChatReadOn
 
 	return (
 		<div className="border-amber-300 border-b bg-amber-50 px-4 py-2 text-amber-950 text-sm dark:bg-amber-950/20 dark:text-amber-200">
-			{readOnlyReason === "archived" ? (
+			{readOnlyReason === "quota" ? (
+				<>
+					<Trans>Today's free AI allowance is used up.</Trans>{" "}
+					<Link className="underline" to="/dashboard/settings/integrations">{t`Set up a personal AI provider`}</Link>
+				</>
+			) : readOnlyReason === "archived" ? (
 				<Trans>This thread is archived. You can't send new messages.</Trans>
 			) : (
 				<Trans>This thread is read-only because the working resume or AI provider is unavailable.</Trans>
@@ -1467,7 +1470,7 @@ function AgentChatComposer({
 }: AgentChatComposerProps) {
 	return (
 		<form
-			className="border-t p-3"
+			className="border-t p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
 			onSubmit={(event) => {
 				event.preventDefault();
 				onSend();

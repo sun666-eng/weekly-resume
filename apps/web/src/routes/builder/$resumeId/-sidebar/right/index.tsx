@@ -10,6 +10,7 @@ import { Copyright } from "@/components/ui/copyright";
 import { useGuestEditor } from "@/features/resume/guest/context";
 import { getSectionIcon, getSectionTitle, rightSidebarSections } from "@/libs/resume/section";
 import { BuilderSidebarEdge } from "../../-components/edge";
+import { useBuilderPanel } from "../../-components/panel-context";
 import { useSectionStore } from "../../-store/section";
 import { useBuilderSidebar } from "../../-store/sidebar";
 import { AtsCheckSectionBuilder } from "./sections/ats-check";
@@ -46,10 +47,10 @@ const GUEST_ACCOUNT_ONLY_SECTIONS = ["sharing", "statistics", "ats"] as const sa
 const guestAccountOnlySet = new Set<RightSidebarSection>(GUEST_ACCOUNT_ONLY_SECTIONS);
 
 type GuestAccountFeaturesCardProps = {
-	onShowHelp: (feature: string) => void;
+	onSelect: (feature: (typeof GUEST_ACCOUNT_ONLY_SECTIONS)[number]) => void;
 };
 
-function GuestAccountFeaturesCard({ onShowHelp }: GuestAccountFeaturesCardProps) {
+function GuestAccountFeaturesCard({ onSelect }: GuestAccountFeaturesCardProps) {
 	const { t } = useLingui();
 
 	return (
@@ -67,7 +68,7 @@ function GuestAccountFeaturesCard({ onShowHelp }: GuestAccountFeaturesCardProps)
 				{GUEST_ACCOUNT_ONLY_SECTIONS.map((section) => {
 					const title = getSectionTitle(section);
 					return (
-						<Button key={section} type="button" size="xs" variant="outline" onClick={() => onShowHelp(title)}>
+						<Button key={section} type="button" size="xs" variant="outline" onClick={() => onSelect(section)}>
 							{getSectionIcon(section, { className: "size-3.5" })}
 							{title}
 						</Button>
@@ -81,6 +82,43 @@ function GuestAccountFeaturesCard({ onShowHelp }: GuestAccountFeaturesCardProps)
 export function BuilderSidebarRight() {
 	const guest = useGuestEditor();
 	const scrollAreaRef = useRef<HTMLDivElement | null>(null);
+	const panel = useBuilderPanel();
+	const { isCollapsed, toggleSidebar } = useBuilderSidebar();
+	useEffect(() => {
+		const target = panel?.panel;
+		const area = scrollAreaRef.current;
+		if (!target || target === "ai" || !area) return;
+		let frame: number | undefined;
+		let observer: MutationObserver | undefined;
+		const reveal = () => {
+			const section = area.querySelector(`#sidebar-${target}`);
+			if (!section) return false;
+			const wasCollapsed = isCollapsed("right");
+			useSectionStore.getState().setCollapsed(target, false);
+			toggleSidebar("right", true);
+			const scroll = () => {
+				frame = undefined;
+				section.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
+				panel.setPanel(null);
+			};
+			frame = requestAnimationFrame(() => {
+				if (wasCollapsed) frame = requestAnimationFrame(scroll);
+				else scroll();
+			});
+			return true;
+		};
+		if (!reveal()) {
+			// Statistics mounts only after its account query returns.
+			observer = new MutationObserver(() => {
+				if (reveal()) observer?.disconnect();
+			});
+			observer.observe(area, { childList: true, subtree: true });
+		}
+		return () => {
+			observer?.disconnect();
+			if (frame !== undefined) cancelAnimationFrame(frame);
+		};
+	}, [panel, isCollapsed, toggleSidebar]);
 	const visibleSections = guest
 		? rightSidebarSections.filter((section) => !guestAccountOnlySet.has(section))
 		: rightSidebarSections;
@@ -98,7 +136,7 @@ export function BuilderSidebarRight() {
 						<Fragment key={section}>
 							{guest && section === "export" && (
 								<>
-									<GuestAccountFeaturesCard onShowHelp={guest.showHelp} />
+									<GuestAccountFeaturesCard onSelect={(section) => void guest.requestAction(section)} />
 									<Separator />
 								</>
 							)}

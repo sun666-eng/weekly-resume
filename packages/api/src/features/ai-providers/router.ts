@@ -4,6 +4,7 @@ import { type } from "@orpc/server";
 import z from "zod";
 import { protectedProcedure } from "../../context";
 import { aiRequestRateLimit } from "../../middleware/rate-limit";
+import { throwIfAiCredentialUnavailable } from "../agent/routing";
 import { providerInput, updateProviderInput } from "./inputs";
 import { aiProvidersService } from "./service";
 
@@ -25,12 +26,17 @@ export const aiProvidersRouter = {
 			summary: "List saved AI providers",
 			description: "Lists saved provider/model/API key combinations for the authenticated user. API keys are redacted.",
 		})
+		.input(z.object({ forAgent: z.boolean().optional() }).optional())
 		.output(type<AiProviderResponse[]>())
 		.errors({
 			AGENT_ENVIRONMENT_UNAVAILABLE: { message: "AI agent workspace is not configured.", status: 412 },
 		})
-		.handler(({ context }) =>
-			aiProvidersService.list({ userId: context.user.id, trustedClient: context.trustedClient }),
+		.handler(({ context, input }) =>
+			aiProvidersService.list({
+				userId: context.user.id,
+				trustedClient: context.trustedClient,
+				forAgent: input?.forAgent === true,
+			}),
 		),
 
 	create: protectedProcedure
@@ -47,6 +53,7 @@ export const aiProvidersRouter = {
 		.errors({
 			BAD_REQUEST: { message: "Invalid AI provider configuration.", status: 400 },
 			AGENT_ENVIRONMENT_UNAVAILABLE: { message: "AI agent workspace is not configured.", status: 412 },
+			AI_ENCRYPTION_UNAVAILABLE: { message: "Secure AI credential storage is unavailable.", status: 412 },
 		})
 		.handler(async ({ context, input }) => {
 			try {
@@ -59,6 +66,7 @@ export const aiProvidersRouter = {
 					apiKey: input.apiKey,
 				});
 			} catch (error) {
+				throwIfAiCredentialUnavailable(error);
 				if (isInvalidAiBaseUrl(error)) throwInvalidProviderConfig();
 				throw error;
 			}
@@ -80,6 +88,7 @@ export const aiProvidersRouter = {
 			BAD_REQUEST: { message: "Invalid AI provider configuration.", status: 400 },
 			NOT_FOUND: { message: "AI provider was not found.", status: 404 },
 			AGENT_ENVIRONMENT_UNAVAILABLE: { message: "AI agent workspace is not configured.", status: 412 },
+			AI_ENCRYPTION_UNAVAILABLE: { message: "Secure AI credential storage is unavailable.", status: 412 },
 		})
 		.handler(async ({ context, input }) => {
 			try {
@@ -94,6 +103,7 @@ export const aiProvidersRouter = {
 					...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
 				});
 			} catch (error) {
+				throwIfAiCredentialUnavailable(error);
 				if (isInvalidAiBaseUrl(error)) throwInvalidProviderConfig();
 				throw error;
 			}
@@ -112,8 +122,16 @@ export const aiProvidersRouter = {
 		.output(z.void())
 		.errors({
 			AGENT_ENVIRONMENT_UNAVAILABLE: { message: "AI agent workspace is not configured.", status: 412 },
+			AI_ENCRYPTION_UNAVAILABLE: { message: "Secure AI credential storage is unavailable.", status: 412 },
 		})
-		.handler(({ context, input }) => aiProvidersService.delete({ id: input.id, userId: context.user.id })),
+		.handler(async ({ context, input }) => {
+			try {
+				return await aiProvidersService.delete({ id: input.id, userId: context.user.id });
+			} catch (error) {
+				throwIfAiCredentialUnavailable(error);
+				throw error;
+			}
+		}),
 
 	test: protectedProcedure
 		.route({
@@ -134,11 +152,13 @@ export const aiProvidersRouter = {
 			AI_PROVIDER_UNREACHABLE: { message: "The AI provider returned an error or is unreachable.", status: 502 },
 			NOT_FOUND: { message: "AI provider was not found.", status: 404 },
 			AGENT_ENVIRONMENT_UNAVAILABLE: { message: "AI agent workspace is not configured.", status: 412 },
+			AI_ENCRYPTION_UNAVAILABLE: { message: "Secure AI credential storage is unavailable.", status: 412 },
 		})
 		.handler(async ({ context, input }) => {
 			try {
 				return await aiProvidersService.test({ id: input.id, userId: context.user.id });
 			} catch (error) {
+				throwIfAiCredentialUnavailable(error);
 				if (isInvalidAiBaseUrl(error)) throwInvalidProviderConfig();
 				if (error instanceof ORPCError) throw error;
 				throw new ORPCError("AI_PROVIDER_UNREACHABLE", { status: 502 });

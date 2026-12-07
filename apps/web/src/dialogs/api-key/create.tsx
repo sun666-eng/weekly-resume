@@ -26,7 +26,7 @@ import {
 import { toast } from "@reactive-resume/ui/components/toast";
 import { Combobox } from "@/components/ui/combobox";
 import { useFormBlocker } from "@/hooks/use-form-blocker";
-import { authClient } from "@/libs/auth/client";
+import { apiKeys } from "@/libs/auth/api-key-client";
 import { getLocalizedErrorMessage } from "@/libs/error-message";
 import { useAppForm } from "@/libs/tanstack-form";
 import { useDialogStore } from "../store";
@@ -58,7 +58,7 @@ const CreateApiKeyForm = ({ setApiKey }: CreateApiKeyFormProps) => {
 		onSubmit: async ({ value }) => {
 			const toastId = toast.add({ type: "loading", description: t`Creating your API key...` });
 
-			const { data, error } = await authClient.apiKey.create({
+			const { data, error } = await apiKeys.create({
 				name: value.name,
 				expiresIn: value.expiresIn,
 			});

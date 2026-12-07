@@ -55,7 +55,7 @@ export function TemplateShelf({ template, onChange }: TemplateShelfProps) {
 							onClick={(event) => select(item, event.detail === 0)}
 						>
 							<img
-								src={templatePreviewImage(item, i18n.locale)}
+								src={templatePreviewImage(item, i18n.locale).replace("/jpg/", "/thumbs/").replace(".jpg", "-v1.webp")}
 								alt=""
 								width="510"
 								height="720"

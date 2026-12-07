@@ -12,7 +12,22 @@ import {
 	parseRetryAfter,
 	resolveAuthErrorMessage,
 } from "./error-message";
+import { loadLocale } from "./locale";
 
+describe("localized AI service availability", () => {
+	it.each([
+		["zh-CN", "个人 AI 密钥的安全存储服务暂不可用。请联系网站管理员。"],
+		["en-US", "Secure storage for personal AI keys is unavailable. Please contact the site administrator."],
+	] as const)("maps encryption failures to ordinary language in %s", async (locale, message) => {
+		await loadLocale(locale);
+		expect(getLocalizedErrorMessage(new ORPCError("AI_ENCRYPTION_UNAVAILABLE", { status: 412 }), "fallback")).toBe(
+			message,
+		);
+		expect(
+			getLocalizedErrorMessage(new ORPCError("AGENT_ENVIRONMENT_UNAVAILABLE", { status: 412 }), "fallback"),
+		).not.toMatch(/REDIS_URL|ENCRYPTION_SECRET|fallback/);
+	});
+});
 describe("Retry-After parsing", () => {
 	it.each([
 		["12", 12],

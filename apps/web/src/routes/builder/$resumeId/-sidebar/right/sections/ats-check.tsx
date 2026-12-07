@@ -20,7 +20,6 @@ import { ChinaReferenceControls } from "@/features/ats-checker/china-reference-o
 import { AtsPdfReportView } from "@/features/ats-checker/report/report-view";
 import { atsContextChanged, blobToPdfFile, runAtsCheck } from "@/features/ats-checker/run-ats-check";
 import { useResumeData } from "@/features/resume/builder/draft";
-import { createResumePdfBlob } from "@/features/resume/export/pdf-document";
 import {
 	atsFindingItemElementId,
 	getAtsFindingLocation,
@@ -207,6 +206,7 @@ function DeepCheckTier() {
 		setResult(null);
 
 		try {
+			const { createResumePdfBlob } = await import("@/features/resume/export/pdf-document");
 			const blob = await createResumePdfBlob(data);
 			setResult(await runAtsCheck(blobToPdfFile(blob, "resume.pdf"), { ...chinaOptions, jobDescription }));
 			setCheckedData(data);

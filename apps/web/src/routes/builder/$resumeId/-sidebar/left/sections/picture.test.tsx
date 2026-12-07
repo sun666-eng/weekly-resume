@@ -274,9 +274,8 @@ function renderGuestForm(photoBusy = vi.fn()) {
 						status: "已暂存到此浏览器",
 						requestAction: vi.fn(),
 						backup: vi.fn(),
-						replaceData: vi.fn(),
+						prepareReplacement: vi.fn(),
 						clear: vi.fn(),
-						showHelp: vi.fn(),
 						photoBusy,
 					}}
 				>
@@ -338,9 +337,8 @@ function DualPictureHarness({ photoBusy }: { photoBusy: (busy: boolean) => void 
 						status: "已暂存到此浏览器",
 						requestAction: vi.fn(),
 						backup: vi.fn(),
-						replaceData: vi.fn(),
+						prepareReplacement: vi.fn(),
 						clear: vi.fn(),
-						showHelp: vi.fn(),
 						photoBusy,
 					}}
 				>

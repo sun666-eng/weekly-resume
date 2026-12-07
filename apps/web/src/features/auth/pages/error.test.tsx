@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 
+const authSearch = vi.hoisted(() => ({ value: {} as { callbackURL?: string; reauthenticate?: boolean } }));
 const routeContext = vi.hoisted(() => ({ value: {} as { session?: unknown } }));
 
 // `Link` and `useRouteContext` need a Router context. Stub both so the page renders in isolation.
@@ -14,6 +15,7 @@ vi.mock("@tanstack/react-router", () => ({
 			{children}
 		</a>
 	),
+	useSearch: () => authSearch.value,
 	useRouteContext: () => routeContext.value,
 }));
 
@@ -25,6 +27,7 @@ beforeAll(() => {
 
 beforeEach(() => {
 	routeContext.value = {};
+	authSearch.value = {};
 });
 
 const renderPage = (code?: string, description?: string) =>
@@ -50,6 +53,15 @@ describe("AuthErrorPage", () => {
 		expect(screen.getAllByText(generic)).toHaveLength(2);
 	});
 
+	it.each([{ callbackURL: "/builder/abc" }, { reauthenticate: true }])(
+		"preserves the sign-in path for authenticated callback failures",
+		(search) => {
+			routeContext.value = { session: { user: { id: "user" } } };
+			authSearch.value = search;
+			renderPage("invalid_code");
+			expect(screen.getByRole("link", { name: /back to sign in/i })).toHaveAttribute("href", "/auth/login");
+		},
+	);
 	it("renders the provider's error description", () => {
 		renderPage("invalid_code", "Client authentication failed for realm 'staging'");
 		expect(screen.getByText("Client authentication failed for realm 'staging'")).toBeInTheDocument();

@@ -98,10 +98,13 @@ describe("captureGuestSnapshot photo resilience", () => {
 		expect(fetchMock).toHaveBeenCalledTimes(2);
 	});
 
-	it("still prepares a local backup JSON download when the photo cannot be read", async () => {
+	it("requires consent before downloading a text-only backup when the photo cannot be read", async () => {
 		vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
 		const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
-		await downloadLocalBackup("虚构草稿", resumeWithPhoto("https://fixture.invalid/missing.png"));
+		const data = resumeWithPhoto("https://fixture.invalid/missing.png");
+		await expect(downloadLocalBackup("虚构草稿", data)).rejects.toThrow("PHOTO_BYTES_UNAVAILABLE");
+		expect(click).not.toHaveBeenCalled();
+		await downloadLocalBackup("虚构草稿", data, async () => true);
 		expect(click).toHaveBeenCalledOnce();
 	});
 

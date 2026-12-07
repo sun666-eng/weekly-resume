@@ -6,6 +6,8 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { restoreGuestSnapshot } from "@reactive-resume/resume/guest-draft";
 import { Button } from "@reactive-resume/ui/components/button";
+import { useConfirm } from "@/hooks/use-confirm";
+import { authClient } from "@/libs/auth/client";
 import { orpc } from "@/libs/orpc/client";
 import { prepareGuestEntry } from "./entry-state";
 import { GuestRecoveryScreen, rawDownload } from "./recovery-screen";
@@ -14,6 +16,9 @@ import { downloadLocalBackup, restoreLocalBackup } from "./snapshot";
 export function GuestLanding() {
 	const { i18n, t } = useLingui();
 	const navigate = useNavigate();
+	const confirm = useConfirm();
+	const session = authClient.useSession();
+	const signedIn = session.isPending || session.error ? undefined : Boolean(session.data?.user);
 	const query = useQuery(orpc.resume.guestConfig.queryOptions());
 	const [result, setResult] = useState<GuestEntryResult>();
 	const [error, setError] = useState("");
@@ -26,13 +31,14 @@ export function GuestLanding() {
 	});
 	// biome-ignore lint/correctness/useExhaustiveDependencies: Explicit retries must re-read local storage even when config is unchanged.
 	useEffect(() => {
-		if (!query.data) return;
 		let mounted = true;
+		setError("");
 		setResult(undefined);
-		void prepareGuestEntry({ ...query.data, locale: i18n.locale })
+		void prepareGuestEntry({ ...query.data, locale: i18n.locale, signedIn })
 			.then(async (value) => {
 				if (!mounted) return;
 				setResult(value);
+				if (value.kind === "signed-in") await navigate({ to: "/dashboard", replace: true });
 				if (value.kind === "ready")
 					await navigate({
 						to: "/local-draft/edit/$resumeId",
@@ -46,42 +52,50 @@ export function GuestLanding() {
 		return () => {
 			mounted = false;
 		};
-	}, [query.data, i18n.locale, navigate, retry, recoveryFailure]);
+	}, [query.data, signedIn, i18n.locale, navigate, retry, recoveryFailure]);
 
 	const candidate = result?.kind === "unavailable" ? result.candidate : undefined;
-	const loading = !error && !query.isError && (!result || result.kind === "ready");
+	const loading =
+		!error &&
+		(!result ||
+			result.kind === "ready" ||
+			result.kind === "signed-in" ||
+			(result.kind === "awaiting-session" && !session.error) ||
+			(result.kind === "awaiting-config" && !query.isError));
 	const description =
 		error ||
-		(query.isError
-			? t({
-					id: "guest.entry.configFailed",
-					message: "The entry settings could not be loaded. Retry without changing your draft.",
-				})
-			: result?.kind === "unknown"
+		(session.error && result?.kind === "awaiting-session"
+			? t`Your account could not be verified. Retry to open the correct workspace.`
+			: query.isError && result?.kind === "awaiting-config"
 				? t({
-						id: "guest.entry.unknown",
-						message:
-							"This draft format cannot be recovered here. The original record is preserved and can be retrieved.",
+						id: "guest.entry.configFailed",
+						message: "The entry settings could not be loaded. Retry without changing your draft.",
 					})
-				: result?.kind === "unavailable"
+				: result?.kind === "unknown"
 					? t({
-							id: "guest.entry.unavailable",
+							id: "guest.entry.unknown",
 							message:
-								"Browser storage could not be read or saved. No existing draft has been replaced. Keep this page open if it contains unsaved content.",
+								"This draft format cannot be recovered here. The original record is preserved and can be retrieved.",
 						})
-					: result?.kind === "disabled"
+					: result?.kind === "unavailable"
 						? t({
-								id: "guest.entry.disabled",
+								id: "guest.entry.unavailable",
 								message:
-									"New guest drafts are currently disabled. Existing drafts can still be recovered; you can also restore a local backup.",
+									"Browser storage could not be read or saved. No existing draft has been replaced. Keep this page open if it contains unsaved content.",
 							})
-						: result?.kind === "origin"
+						: result?.kind === "disabled"
 							? t({
-									id: "guest.entry.origin",
+									id: "guest.entry.disabled",
 									message:
-										"Open the configured site before creating a draft. Browser drafts are not shared across site addresses.",
+										"New guest drafts are currently disabled. Existing drafts can still be recovered; you can also restore a local backup.",
 								})
-							: t({ id: "guest.entry.loading", message: "Checking and restoring the draft in this browser…" }));
+							: result?.kind === "origin"
+								? t({
+										id: "guest.entry.origin",
+										message:
+											"Open the configured site before creating a draft. Browser drafts are not shared across site addresses.",
+									})
+								: t({ id: "guest.entry.loading", message: "Checking and restoring the draft in this browser…" }));
 	return (
 		<GuestRecoveryScreen loading={loading} description={description}>
 			{!loading && (
@@ -106,14 +120,14 @@ export function GuestLanding() {
 							</Button>
 							<Button
 								variant="outline"
-								onClick={() => {
+								onClick={async () => {
 									if (
-										!window.confirm(
+										!(await confirm(
 											t({
 												id: "guest.backupWarning",
 												message: "This backup includes personal information, photos and private notes. Keep it safe.",
 											}),
-										)
+										))
 									)
 										return;
 									const value = restoreGuestSnapshot(candidate.snapshot);
@@ -137,6 +151,7 @@ export function GuestLanding() {
 						onClick={() => {
 							setError("");
 							void query.refetch();
+							if (session.error) void session.refetch();
 							setRetry((value) => value + 1);
 						}}
 					>
@@ -150,25 +165,25 @@ export function GuestLanding() {
 								type="file"
 								accept=".json,application/json"
 								className="sr-only"
-								onChange={(event) => {
+								onChange={async (event) => {
 									const file = event.target.files?.[0];
 									event.target.value = "";
 									if (!file || !query.data) return;
 									if (
-										!window.confirm(
+										!(await confirm(
 											t({
 												id: "guest.restoreConfirm",
 												message:
 													"Restore this backup as a local draft? It will not be uploaded or claimed automatically.",
 											}),
-										)
+										))
 									)
 										return;
 									const config = query.data;
 									void file
 										.text()
 										.then(restoreLocalBackup)
-										.then((restored) => prepareGuestEntry({ ...config, locale: i18n.locale }, restored))
+										.then((restored) => prepareGuestEntry({ ...config, locale: i18n.locale, signedIn }, restored))
 										.then(async (value) => {
 											setResult(value);
 											if (value.kind === "ready")

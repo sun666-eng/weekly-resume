@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 
 import type { PropsWithChildren, ReactElement } from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { TooltipProvider } from "@reactive-resume/ui/components/tooltip";
 import { GuestContext } from "@/features/resume/guest/context";
+import { BuilderPanelContext } from "../../-components/panel-context";
 import { isSectionCollapsed, useSectionStore } from "../../-store/section";
 import { BuilderSidebarRight } from "./index";
 
@@ -39,6 +40,27 @@ vi.mock("./sections/export", () => ({ ExportSectionBuilder: () => <div id="sideb
 vi.mock("./sections/information", () => ({
 	InformationSectionBuilder: () => <div id="sidebar-information">Information</div>,
 }));
+
+const statsQuery = vi.hoisted(() => ({ isError: false }));
+vi.mock("@tanstack/react-query", async (actual) => ({
+	...(await actual<typeof import("@tanstack/react-query")>()),
+	useQuery: () => ({ isError: statsQuery.isError }),
+}));
+vi.mock("@tanstack/react-router", async (actual) => ({
+	...(await actual<typeof import("@tanstack/react-router")>()),
+	useParams: () => ({ resumeId: "resume" }),
+}));
+const { StatisticsSectionBuilder } =
+	await vi.importActual<typeof import("./sections/statistics")>("./sections/statistics");
+it.each([false, true])(
+	"keeps the actual statistics anchor accessible during loading and failure (%s)",
+	async (failed) => {
+		statsQuery.isError = failed;
+		await renderSidebar(<StatisticsSectionBuilder />);
+		expect(document.querySelector("#sidebar-statistics")).not.toBeNull();
+		expect(screen.getByText(failed ? "Statistics could not be loaded." : "Loading statistics…")).toBeInTheDocument();
+	},
+);
 
 const wrapper = ({ children }: PropsWithChildren) => (
 	<I18nProvider i18n={i18n}>
@@ -90,14 +112,13 @@ function controlAnimationFrames() {
 
 describe("BuilderSidebarRight", () => {
 	it("consolidates guest account-only features into one card and omits dead rail icons", async () => {
-		const showHelp = vi.fn();
+		const requestAction = vi.fn();
 		const guest = {
 			status: "已暂存到此浏览器",
-			requestAction: vi.fn(),
+			requestAction,
 			backup: vi.fn(),
-			replaceData: vi.fn(),
+			prepareReplacement: vi.fn(),
 			clear: vi.fn(),
-			showHelp,
 			photoBusy: vi.fn(),
 		};
 
@@ -116,7 +137,72 @@ describe("BuilderSidebarRight", () => {
 		const card = document.getElementById("sidebar-guest-account-features");
 		expect(card).not.toBeNull();
 		fireEvent.click(within(card as HTMLElement).getByRole("button", { name: "Sharing" }));
-		expect(showHelp).toHaveBeenCalledWith("Sharing");
+		expect(requestAction).toHaveBeenCalledWith("sharing");
+	});
+
+	it.each([false, true])("reveals the continued section after layout with collapsed=%s", async (collapsed) => {
+		isCollapsed.mockReturnValue(collapsed);
+		const frames = controlAnimationFrames();
+		const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
+		const handled = vi.fn();
+		await renderSidebar(
+			<BuilderPanelContext.Provider value={{ panel: "sharing", setPanel: handled }}>
+				<BuilderSidebarRight />
+			</BuilderPanelContext.Provider>,
+		);
+		expect(toggleSidebar).toHaveBeenCalledWith("right", true);
+		expect(scroll).not.toHaveBeenCalled();
+		expect(handled).not.toHaveBeenCalled();
+		if (collapsed) {
+			frames.flush();
+			expect(scroll).not.toHaveBeenCalled();
+		}
+		frames.flush();
+		const index = scroll.mock.contexts.indexOf(document.getElementById("sidebar-sharing") as HTMLElement);
+		expect(index).toBeGreaterThanOrEqual(0);
+		expect(scroll.mock.calls[index]?.[0]).toMatchObject({ behavior: "instant" });
+		expect(handled).toHaveBeenCalledWith(null);
+	});
+
+	it("cancels the continued section's pending layout frame on unmount", async () => {
+		isCollapsed.mockReturnValue(true);
+		const frames = controlAnimationFrames();
+		const handled = vi.fn();
+		const { unmount } = await renderSidebar(
+			<BuilderPanelContext.Provider value={{ panel: "sharing", setPanel: handled }}>
+				<BuilderSidebarRight />
+			</BuilderPanelContext.Provider>,
+		);
+		frames.flush();
+		unmount();
+		expect(frames.cancel).toHaveBeenCalled();
+		frames.flush();
+		expect(handled).not.toHaveBeenCalled();
+	});
+
+	it("keeps the pending target while statistics is loading", async () => {
+		const handled = vi.fn();
+		// Use the same provider on both renders so only the resumed section changes.
+		const empty = { panel: null, setPanel: handled };
+		const mounted = await renderSidebar(
+			<BuilderPanelContext.Provider value={empty}>
+				<BuilderSidebarRight />
+			</BuilderPanelContext.Provider>,
+		);
+		const delayed = document.getElementById("sidebar-statistics");
+		const container = delayed?.parentElement;
+		if (!delayed || !container) throw new Error("Missing statistics fixture");
+		delayed.remove();
+		mounted.rerender(
+			<BuilderPanelContext.Provider value={{ panel: "statistics", setPanel: handled }}>
+				<BuilderSidebarRight />
+			</BuilderPanelContext.Provider>,
+		);
+		expect(handled).not.toHaveBeenCalled();
+		const scroll = vi.spyOn(delayed, "scrollIntoView");
+		container.appendChild(delayed);
+		await waitFor(() => expect(scroll).toHaveBeenCalledOnce());
+		expect(handled).toHaveBeenCalledWith(null);
 	});
 
 	it("auto-expands default-collapsed Custom Styles when clicked in the right rail", async () => {

@@ -131,9 +131,7 @@ describe("ExportSectionBuilder", () => {
 		renderExport();
 		openDialog();
 		fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
-		await Promise.resolve();
-		await Promise.resolve();
-		await Promise.resolve();
+		await waitFor(() => expect(downloadWithAnchor).toHaveBeenCalledTimes(1));
 
 		expect(createResumePdfBlob).toHaveBeenCalledTimes(1);
 		expect(createResumePdfBlob).toHaveBeenCalledWith(resumeMock.resume?.data, undefined, undefined);
@@ -148,9 +146,7 @@ describe("ExportSectionBuilder", () => {
 
 		fireEvent.click(screen.getByRole("tab", { name: "Cover letter" }));
 		fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
-		await Promise.resolve();
-		await Promise.resolve();
-		await Promise.resolve();
+		await waitFor(() => expect(downloadWithAnchor).toHaveBeenCalledTimes(1));
 
 		expect(createResumePdfBlob).toHaveBeenCalledTimes(1);
 		expect(downloadWithAnchor.mock.calls[0]?.[1]).toBe("My Resume Cover Letter.pdf");

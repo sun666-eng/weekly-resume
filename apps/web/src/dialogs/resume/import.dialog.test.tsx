@@ -2,7 +2,7 @@
 
 import type { ResumeData } from "@reactive-resume/schema/resume/data";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { i18n } from "@lingui/core";
@@ -16,6 +16,7 @@ import { toast } from "@reactive-resume/ui/components/toast";
 import { useDialogStore } from "@/dialogs/store";
 import { ResumeImportError } from "@/features/resume/import/errors";
 import { ConfirmDialogProvider } from "@/hooks/use-confirm";
+import { loadLocale } from "@/libs/locale";
 
 const navigate = vi.hoisted(() => vi.fn());
 const importResume = vi.hoisted(() => vi.fn());
@@ -25,6 +26,7 @@ const provider = vi.hoisted(() => ({ hasUsableProvider: false, isLoading: false 
 const providerEnabled = vi.hoisted(() => vi.fn());
 const parseTextAi = vi.hoisted(() => vi.fn());
 const parseDocxAi = vi.hoisted(() => vi.fn());
+const extractPdf = vi.hoisted(() => vi.fn(async () => ["Empty MIME PDF Probe"]));
 const extractWord = vi.hoisted(() => vi.fn(async () => "Word local fixture"));
 // Stands in for the navigation TanStack Router performs from inside <Link>. Keeping it separate
 // from `navigate` lets a test tell "the router took us away" apart from "the dialog took us away".
@@ -66,7 +68,7 @@ vi.mock("@/features/settings/integrations/hooks/use-has-usable-ai-provider", () 
 }));
 
 vi.mock("@/features/resume/import/pdf-text", () => ({
-	extractPdfLines: () => ["Empty MIME PDF Probe"],
+	extractPdfLines: extractPdf,
 }));
 
 vi.mock("@/features/resume/import/docx-text", () => ({ extractDocxText: extractWord }));
@@ -97,6 +99,7 @@ afterEach(() => {
 	provider.hasUsableProvider = false;
 	provider.isLoading = false;
 	extractWord.mockReset().mockResolvedValue("Word local fixture");
+	extractPdf.mockReset().mockResolvedValue(["Empty MIME PDF Probe"]);
 	parseDocxAi.mockReset();
 	parseTextAi.mockReset();
 	navigate.mockReset();
@@ -361,6 +364,128 @@ function importFileInput() {
 	return input;
 }
 
+describe("guest file recognition and replacement", () => {
+	it.each([
+		["application/octet-stream", "%PDF", "pdf"],
+		["application/zip", "PK\x03\x04", "docx"],
+	])("submits a recognized %s file using its signature", async (mime, signature, format) => {
+		const prepared = vi.fn(async () => undefined);
+		renderDialog(prepared);
+		const file = new File([signature], "attachment", { type: mime });
+		fireEvent.change(importFileInput(), { target: { files: [file] } });
+		await screen.findByText("Recognition complete. Review the result before replacing this draft.");
+		if (format === "pdf") {
+			expect(
+				screen.getByText("PDF import reads text in this browser. Photos and page formatting are not imported."),
+			).toBeVisible();
+			expect(extractPdf).toHaveBeenCalledOnce();
+		} else {
+			expect(extractWord).toHaveBeenCalledExactlyOnceWith(file, expect.any(AbortSignal));
+		}
+		fireEvent.click(screen.getByRole("button", { name: "Import" }));
+		await waitFor(() => expect(prepared).toHaveBeenCalledExactlyOnceWith(sampleResumeData));
+		expect(importResume).not.toHaveBeenCalled();
+		expect(parseDocxAi).not.toHaveBeenCalled();
+	});
+
+	it.each(["PDF", "Microsoft Word"])(
+		"imports a file after the user selects %s for an unrecognized attachment",
+		async (format) => {
+			const prepared = vi.fn(async () => undefined);
+			renderDialog(prepared);
+			fireEvent.change(importFileInput(), {
+				target: { files: [new File(["uncertain"], "resume.bin", { type: "application/octet-stream" })] },
+			});
+			await screen.findByText("We couldn't detect the format automatically. Choose it above.");
+			await userEvent.click(screen.getByRole("combobox"));
+			await userEvent.click(await screen.findByRole("option", { name: format }));
+			await screen.findByText("Recognition complete. Review the result before replacing this draft.");
+			fireEvent.click(screen.getByRole("button", { name: "Import" }));
+			await waitFor(() => expect(prepared).toHaveBeenCalledOnce());
+			expect(parseDocxAi).not.toHaveBeenCalled();
+		},
+	);
+	it("keeps an unsupported attachment from being submitted", async () => {
+		const prepared = vi.fn(async () => undefined);
+		renderDialog(prepared);
+		fireEvent.change(importFileInput(), {
+			target: { files: [new File(["example"], "note.txt", { type: "text/plain" })] },
+		});
+		await screen.findByText("note.txt");
+		expect(screen.getByRole("button", { name: "Import" })).toBeDisabled();
+		expect(prepared).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["PdfPasswordRequiredError", "此 PDF 受密码保护。请保存一份不受保护的副本后重试。"],
+		["PdfTooLargeError", "此 PDF 过大。请选择小于 25 MB 的文件。"],
+		["PdfUnreadableError", "无法将此文件作为 PDF 读取。请重新导出一份后再试。"],
+		["InvalidPDFException", "无法将此文件作为 PDF 读取。请重新导出一份后再试。"],
+		["Error", "无法将此文件作为 PDF 读取。请重新导出一份后再试。"],
+	])("localizes %s for a Chinese resume import", async (name, message) => {
+		await loadLocale("zh-CN");
+		extractPdf.mockRejectedValueOnce(Object.assign(new Error("PDF reader detail"), { name }));
+		renderDialog(vi.fn());
+		fireEvent.change(importFileInput(), { target: { files: [createPdfFile()] } });
+		expect(await screen.findByText(message)).toBeVisible();
+		expect(screen.queryByText("PDF reader detail")).toBeNull();
+	});
+
+	it.each([
+		["LOCAL_STORAGE_UNAVAILABLE", "未能在此浏览器中保存导入内容。请检查可用存储空间，重新打开草稿并核对是否有新修改。"],
+		["PHOTO_BYTES_UNAVAILABLE", "无法导入照片。请选择可正常读取且不超过 10 MiB 的照片后重试。"],
+	])("shows a translated error when replacement fails with %s", async (code, message) => {
+		await loadLocale("zh-CN");
+		const add = vi.spyOn(toast, "add");
+		try {
+			renderDialog(vi.fn().mockRejectedValue(new Error(code)));
+			fireEvent.change(importFileInput(), { target: { files: [createPdfFile()] } });
+			const submit = screen.getByRole("button", { name: "导入" });
+			await waitFor(() => expect(submit).toBeEnabled());
+			fireEvent.click(submit);
+			await waitFor(() =>
+				expect(add).toHaveBeenCalledWith(expect.objectContaining({ type: "error", description: message })),
+			);
+			expect(useDialogStore.getState().open).toBe(true);
+		} finally {
+			add.mockRestore();
+		}
+	});
+
+	it.each(["structured JSON", "local backup"])(
+		"explains %s as a local import and retains the document locale",
+		async (format) => {
+			const data = structuredClone(defaultResumeData);
+			data.metadata.page.locale = "de-DE";
+			const backup = format === "local backup";
+			const content = backup
+				? { format: "weekly-resume-local-backup", version: 1, name: "Backup", data, photo: null }
+				: data;
+			const prepared = vi.fn(async (_data: ResumeData, _name?: string) => undefined);
+			const add = vi.spyOn(toast, "add");
+			try {
+				renderDialog(prepared);
+				fireEvent.change(importFileInput(), {
+					target: { files: [new File([JSON.stringify(content)], "resume.json", { type: "text/plain" })] },
+				});
+				await screen.findByText(backup ? "Weekly Resume local backup (JSON)" : "Weekly Resume (JSON)");
+				fireEvent.click(screen.getByRole("button", { name: "Import" }));
+				await waitFor(() => expect(prepared).toHaveBeenCalledOnce());
+				expect(prepared.mock.calls[0][0].metadata.page.locale).toBe("de-DE");
+				expect(add).toHaveBeenCalledWith(
+					expect.objectContaining({
+						type: "loading",
+						description: "This may take a moment. Please do not close the window or refresh the page.",
+					}),
+				);
+				expect(importResume).not.toHaveBeenCalled();
+			} finally {
+				add.mockRestore();
+			}
+		},
+	);
+});
+
 describe("F03 import language sources", () => {
 	it.each([
 		["de-DE", "de-DE"],
@@ -551,6 +676,25 @@ describe("ImportResumeDialog — detected files without MIME metadata", () => {
 			expect(importResume).toHaveBeenCalledOnce();
 		});
 	});
+});
+
+it("prepares guest Word content on selection and drops the cancelled result", async () => {
+	const prepared = vi.fn();
+	let finish!: (text: string) => void;
+	extractWord.mockReturnValueOnce(
+		new Promise<string>((resolve) => {
+			finish = resolve;
+		}),
+	);
+	renderDialog(prepared);
+	fireEvent.change(importFileInput(), { target: { files: [createWordFile()] } });
+	await waitFor(() => expect(extractWord).toHaveBeenCalledOnce());
+	expect(prepared).not.toHaveBeenCalled();
+	fireEvent.click(screen.getByRole("button", { name: "Cancel import" }));
+	await act(async () => finish("Cancelled synthetic resume"));
+	expect(screen.queryByText("Recognition complete. Review the result before replacing this draft.")).toBeNull();
+	expect(parseDocxAi).not.toHaveBeenCalled();
+	expect(prepared).not.toHaveBeenCalled();
 });
 
 describe("ImportResumeDialog — Set up a provider", () => {

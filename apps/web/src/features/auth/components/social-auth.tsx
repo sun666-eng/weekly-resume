@@ -11,7 +11,13 @@ import { cn } from "@reactive-resume/utils/style";
 import { authClient } from "@/libs/auth/client";
 import { orpc } from "@/libs/orpc/client";
 import { getAuthErrorMessage } from "../error-message";
-import { getAuthRedirectOptions, getOAuthPasskeyOptions, getOAuthSignInOptions, isOAuthRedirect } from "../redirect";
+import {
+	getAuthErrorCallback,
+	getAuthRedirectOptions,
+	getOAuthPasskeyOptions,
+	getOAuthSignInOptions,
+	isOAuthRedirect,
+} from "../redirect";
 
 const PROVIDER_KEYS = ["custom", "passkey", "google", "github", "linkedin"] as const;
 type ProviderKey = (typeof PROVIDER_KEYS)[number];
@@ -57,7 +63,7 @@ type SocialAuthButtonsProps = {
 
 function SocialAuthButtons({ providers, activeKeys }: SocialAuthButtonsProps) {
 	const router = useRouter();
-	const { callbackURL } = useSearch({ from: "/auth" });
+	const { callbackURL, reauthenticate } = useSearch({ from: "/auth" });
 	const isOddMultiGrid = activeKeys.length > 1 && activeKeys.length % 2 === 1;
 	const lastActiveKey = activeKeys.at(-1);
 	const spanClass = (key: ProviderKey) => (isOddMultiGrid && lastActiveKey === key ? "col-span-2" : undefined);
@@ -97,6 +103,7 @@ function SocialAuthButtons({ providers, activeKeys }: SocialAuthButtonsProps) {
 						authClient.signIn.social({
 							provider: "custom",
 							callbackURL: callbackURL ?? "/dashboard",
+							...getAuthErrorCallback(callbackURL, reauthenticate),
 							...getOAuthSignInOptions(callbackURL),
 						}),
 					)
@@ -124,6 +131,7 @@ function SocialAuthButtons({ providers, activeKeys }: SocialAuthButtonsProps) {
 						authClient.signIn.social({
 							provider: "google",
 							callbackURL: callbackURL ?? "/dashboard",
+							...getAuthErrorCallback(callbackURL, reauthenticate),
 							...getOAuthSignInOptions(callbackURL),
 						}),
 					)
@@ -144,6 +152,7 @@ function SocialAuthButtons({ providers, activeKeys }: SocialAuthButtonsProps) {
 						authClient.signIn.social({
 							provider: "github",
 							callbackURL: callbackURL ?? "/dashboard",
+							...getAuthErrorCallback(callbackURL, reauthenticate),
 							...getOAuthSignInOptions(callbackURL),
 						}),
 					)
@@ -164,6 +173,7 @@ function SocialAuthButtons({ providers, activeKeys }: SocialAuthButtonsProps) {
 						authClient.signIn.social({
 							provider: "linkedin",
 							callbackURL: callbackURL ?? "/dashboard",
+							...getAuthErrorCallback(callbackURL, reauthenticate),
 							...getOAuthSignInOptions(callbackURL),
 						}),
 					)

@@ -58,27 +58,6 @@ export default defineConfig({
 						// Group only the actual bootstrap dependency graph. Grouping an entire
 						// vendor package also hoists lazy editor/dialog dependencies into `/`.
 						{ name: "app-bootstrap", tags: ["$initial"], priority: 10 },
-						{
-							// The homepage is a router-lazy entry. Consolidate its static graph too,
-							// leaving editor, export and other dynamic imports behind their boundaries.
-							name: (id, context) => {
-								const pending = [id];
-								const visited = new Set<string>();
-								while (pending.length) {
-									const current = pending.pop();
-									if (current === undefined) break;
-									if (visited.has(current)) continue;
-									visited.add(current);
-									if (
-										/[\\/]src[\\/]routes[\\/]_home[\\/](?:index|route)\.tsx\?tsr-split=component/.test(current) ||
-										/[\\/]features[\\/]home-motion[\\/]hero-engine\.ts$/.test(current)
-									)
-										return "homepage";
-									pending.push(...(context.getModuleInfo(current)?.importers ?? []));
-								}
-								return null;
-							},
-						},
 					],
 				},
 			},

@@ -77,9 +77,8 @@ describe("mobile builder controls", () => {
 			status: "已暂存到此浏览器",
 			requestAction: vi.fn(),
 			backup: vi.fn(),
-			replaceData: vi.fn(),
+			prepareReplacement: vi.fn(),
 			clear: vi.fn(),
-			showHelp: vi.fn(),
 			photoBusy: vi.fn(),
 		};
 		render(
@@ -90,7 +89,9 @@ describe("mobile builder controls", () => {
 		);
 		const header = screen.getByRole("banner");
 		expect(header).toHaveClass("px-2", "gap-1.5");
-		expect(within(header).getAllByRole("button")).toHaveLength(4);
+		expect(within(header).getAllByRole("button")).toHaveLength(5);
+		fireEvent.click(within(header).getByRole("button", { name: "Open AI assistant" }));
+		expect(guest.requestAction).toHaveBeenCalledWith("ai");
 		expect(screen.getByRole("status")).toHaveClass("truncate");
 		const save = screen.getByRole("button", { name: "Save to account" });
 		const download = screen.getByRole("button", { name: "Export resume" });
@@ -111,9 +112,8 @@ describe("mobile builder controls", () => {
 			status: "暂存失败：可以取回本机备份",
 			requestAction: vi.fn(),
 			backup: vi.fn(),
-			replaceData: vi.fn(),
+			prepareReplacement: vi.fn(),
 			clear: vi.fn(),
-			showHelp: vi.fn(),
 			photoBusy: vi.fn(),
 		};
 		render(
@@ -123,7 +123,7 @@ describe("mobile builder controls", () => {
 			{ wrapper },
 		);
 		const header = screen.getByRole("banner");
-		expect(within(header).getAllByRole("button")).toHaveLength(5);
+		expect(within(header).getAllByRole("button")).toHaveLength(6);
 		fireEvent.click(within(header).getByRole("button", { name: "Export local backup" }));
 		expect(guest.backup).toHaveBeenCalledOnce();
 	});

@@ -9,7 +9,7 @@ import { DownloadSimpleIcon, FileIcon, UploadSimpleIcon } from "@phosphor-icons/
 import { useStore } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import z from "zod";
 import { restoreGuestSnapshot } from "@reactive-resume/resume/guest-draft";
 import { Button } from "@reactive-resume/ui/components/button";
@@ -27,7 +27,7 @@ import { Switch } from "@reactive-resume/ui/components/switch";
 import { Textarea } from "@reactive-resume/ui/components/textarea";
 import { toast } from "@reactive-resume/ui/components/toast";
 import { Combobox } from "@/components/ui/combobox";
-import { ResumeImportError } from "@/features/resume/import/errors";
+import { localDraftImportMessage, ResumeImportError } from "@/features/resume/import/errors";
 import { getImportReviewIssues } from "@/features/resume/import/review";
 import { useHasUsableAiProvider } from "@/features/settings/integrations/hooks/use-has-usable-ai-provider";
 import { useConfirm } from "@/hooks/use-confirm";
@@ -42,60 +42,53 @@ import { parseResumeJson } from "./parse-json";
 
 const initialImportValues: { type: ImportType; file?: File | undefined } = { type: "", file: undefined };
 
-const formSchema = z.discriminatedUnion("type", [
-	z.object({ type: z.literal("paste"), file: z.instanceof(File).optional() }),
-	z.object({
-		type: z.literal(""),
-		file: z.undefined(),
-	}),
-	z.object({
-		type: z.literal("pdf"),
-		file: z.instanceof(File).refine((file) => file.type === "" || file.type === "application/pdf", {
-			// Resolved lazily at validation time so the active locale is used.
-			error: () => t`File must be a PDF`,
+function createFormSchema(detectedType: (file: File) => ImportType) {
+	const matchesDocument = (file: File, type: "pdf" | "docx") => {
+		const detected = detectedType(file);
+		if (detected) return detected === type;
+		const extension = file.name.toLowerCase().split(".").pop();
+		return (
+			extension === type ||
+			((!file.name.includes(".") || extension === "bin") &&
+				["", "application/octet-stream", "text/plain"].includes(file.type))
+		);
+	};
+	const jsonFile = z.instanceof(File).refine(
+		(file) => {
+			const detected = detectedType(file);
+			return (
+				detected.endsWith("-json") ||
+				detected === "weekly-resume-local-backup" ||
+				(!detected && (file.type === "application/json" || file.name.toLowerCase().endsWith(".json")))
+			);
+		},
+		{ error: () => t`File must be a JSON file` },
+	);
+	return z.discriminatedUnion("type", [
+		z.object({ type: z.literal("paste"), file: z.instanceof(File).optional() }),
+		z.object({ type: z.literal(""), file: z.undefined() }),
+		z.object({
+			type: z.literal("pdf"),
+			file: z.instanceof(File).refine((file) => matchesDocument(file, "pdf"), { error: () => t`File must be a PDF` }),
 		}),
-	}),
-	z.object({
-		type: z.literal("docx"),
-		file: z
-			.instanceof(File)
-			.refine(
-				(file) =>
-					file.type === "" ||
-					file.type === "application/msword" ||
-					file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-				{ error: () => t`File must be a Microsoft Word document` },
-			),
-	}),
-	z.object({
-		type: z.literal("doc"),
-		file: z.instanceof(File),
-	}),
-	z.object({
-		type: z.literal("reactive-resume-json"),
-		file: z.instanceof(File).refine((file) => file.type === "" || file.type === "application/json", {
-			error: () => t`File must be a JSON file`,
+		z.object({
+			type: z.literal("docx"),
+			file: z
+				.instanceof(File)
+				.refine((file) => matchesDocument(file, "docx"), { error: () => t`File must be a Microsoft Word document` }),
 		}),
-	}),
-	z.object({
-		type: z.literal("reactive-resume-v4-json"),
-		file: z.instanceof(File).refine((file) => file.type === "" || file.type === "application/json", {
-			error: () => t`File must be a JSON file`,
+		z.object({ type: z.literal("doc"), file: z.instanceof(File) }),
+		z.object({
+			type: z.enum([
+				"reactive-resume-json",
+				"reactive-resume-v4-json",
+				"json-resume-json",
+				"weekly-resume-local-backup",
+			]),
+			file: jsonFile,
 		}),
-	}),
-	z.object({
-		type: z.literal("json-resume-json"),
-		file: z.instanceof(File).refine((file) => file.type === "" || file.type === "application/json", {
-			error: () => t`File must be a JSON file`,
-		}),
-	}),
-	z.object({
-		type: z.literal("weekly-resume-local-backup"),
-		file: z.instanceof(File).refine((file) => file.type === "" || file.type === "application/json", {
-			error: () => t`File must be a JSON file`,
-		}),
-	}),
-]);
+	]);
+}
 
 function isImportCancellation(error: unknown) {
 	return error instanceof Error && error.message === "CANCELLED";
@@ -104,17 +97,18 @@ function isImportCancellation(error: unknown) {
 function unwrapLocalBackupJson(text: string) {
 	try {
 		return restoreGuestSnapshot(JSON.parse(text));
-	} catch {
+	} catch (error) {
 		throw new ResumeImportError(
-			t({
-				comment: "Error shown when a local backup JSON file cannot be restored",
-				message: "This file is not a valid Weekly Resume local backup.",
-			}),
+			localDraftImportMessage(error) ??
+				t({
+					comment: "Error shown when a local backup JSON file cannot be restored",
+					message: "This file is not a valid Weekly Resume local backup.",
+				}),
 		);
 	}
 }
 
-function describeImportFailure(error: unknown) {
+function describeImportFailure(error: unknown, source?: "pdf") {
 	const fallback = t({
 		comment: "Fallback toast when importing a resume fails for an unknown reason",
 		message: "An unknown error occurred while importing your resume.",
@@ -129,10 +123,29 @@ function describeImportFailure(error: unknown) {
 			message: "Could not reach the AI provider. Please try again.",
 		}),
 	};
-	if (error instanceof ResumeImportError) return error.message;
+	const localMessage = localDraftImportMessage(error);
+	if (localMessage) return localMessage;
+	if (error && typeof error === "object" && "name" in error) {
+		switch (error.name) {
+			case "PasswordException":
+			case "PdfPasswordRequiredError":
+				return t`This PDF is password protected. Save an unprotected copy and try again.`;
+			case "PdfTooLargeError":
+				return t`This PDF is too large. Choose a file smaller than 25 MB.`;
+			case "InvalidPDFException":
+			case "MissingPDFException":
+			case "UnexpectedResponseException":
+			case "ResponseException":
+			case "UnknownErrorException":
+			case "FormatError":
+			case "PdfUnreadableError":
+				return t`This file could not be read as a PDF. Export a new copy and try again.`;
+		}
+	}
+	if (source === "pdf") return t`This file could not be read as a PDF. Export a new copy and try again.`;
 	const localized = getLocalizedErrorMessage(error, fallback, byCode);
 	if (localized !== fallback) return localized;
-	if (error instanceof Error && error.message) return error.message;
+	if (error instanceof Error && error.message && !/^[A-Z][A-Z_0-9]+$/.test(error.message)) return error.message;
 	return fallback;
 }
 
@@ -159,15 +172,34 @@ async function detectImportType(file: File): Promise<ImportType> {
 	const isPdf = header[0] === 0x25 && header[1] === 0x50 && header[2] === 0x44 && header[3] === 0x46; // "%PDF"
 	const isZip = header[0] === 0x50 && header[1] === 0x4b && header[2] === 0x03 && header[3] === 0x04; // "PK\x03\x04"
 
-	if (isPdf || mime === "application/pdf" || name.endsWith(".pdf")) return "pdf";
+	if (isPdf) return "pdf";
 	if (isZip) return "docx";
 	// Encrypted OOXML also uses OLE, so explain how to save an unencrypted copy rather than calling AI.
 	const isOle = header[0] === 0xd0 && header[1] === 0xcf && header[2] === 0x11 && header[3] === 0xe0;
 	if (isOle || mime === "application/msword" || name.endsWith(".doc")) return "doc";
-	if (mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || name.endsWith(".docx"))
+	const genericMime = [
+		"",
+		"application/octet-stream",
+		"application/zip",
+		"application/x-zip-compressed",
+		"text/plain",
+	].includes(mime);
+	if (mime === "application/pdf" || mime === "application/x-pdf" || (genericMime && name.endsWith(".pdf")))
+		return "pdf";
+	if (
+		mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+		(genericMime && name.endsWith(".docx"))
+	)
 		return "docx";
 
-	if (mime === "application/json" || name.endsWith(".json")) {
+	if (
+		mime === "application/json" ||
+		(genericMime &&
+			(name.endsWith(".json") ||
+				String.fromCharCode(...header)
+					.trimStart()
+					.startsWith("{")))
+	) {
 		try {
 			return detectJsonImportType(JSON.parse(await file.text()));
 		} catch {
@@ -176,6 +208,36 @@ async function detectImportType(file: File): Promise<ImportType> {
 	}
 
 	return "";
+}
+
+async function readLocalDocument(
+	file: File,
+	type: "pdf" | "docx",
+	options?: import("@/features/ats-checker/extract-client").ExtractOptions,
+) {
+	options?.signal?.throwIfAborted();
+	const text =
+		type === "docx"
+			? import("@/features/resume/import/docx-text").then(({ extractDocxText }) =>
+					extractDocxText(file, options?.signal),
+				)
+			: import("@/features/resume/import/pdf-text").then(async ({ extractPdfLines }) => {
+					let lines: string[];
+					try {
+						lines = await extractPdfLines(file, options);
+					} catch (error) {
+						options?.signal?.throwIfAborted();
+						throw new ResumeImportError(describeImportFailure(error, "pdf"));
+					}
+					if (!lines.length)
+						throw new ResumeImportError(
+							t`This PDF has no readable text. It is likely a scan, so there is nothing to import.`,
+						);
+					return lines.join("\n");
+				});
+	const [{ parseResumeText }, content] = await Promise.all([import("@reactive-resume/import/plain-text"), text]);
+	options?.signal?.throwIfAborted();
+	return parseResumeText(content);
 }
 
 export function ImportResumeDialog({ data: dialogData }: { data?: DialogProps<"resume.import">["data"] }) {
@@ -193,7 +255,25 @@ export function ImportResumeDialog({ data: dialogData }: { data?: DialogProps<"r
 	const [pastedText, setPastedText] = useState("");
 	const [useAiForText, setUseAiForText] = useState(false);
 	const lastFileType = useRef<ImportType>("");
+	const detectedFile = useRef<{ file: File; type: ImportType } | null>(null);
+	const [formSchema] = useState(() =>
+		createFormSchema((file) => (detectedFile.current?.file === file ? detectedFile.current.type : "")),
+	);
 	const selectionSequence = useRef(0);
+	const parsing = useRef<AbortController | null>(null);
+	const [recognized, setRecognized] = useState<{ file: File; type: "pdf" | "docx"; data: ResumeData }>();
+	const [progress, setProgress] = useState("");
+	const [recognitionError, setRecognitionError] = useState("");
+	const isGuest = !!dialogData?.onPrepared;
+	const isOpen = useDialogStore((state) => state.open);
+	useEffect(
+		() => () => {
+			++selectionSequence.current;
+			parsing.current?.abort();
+		},
+		[],
+	);
+
 	const pendingNamedImport = useRef<{ file: File; id: string } | null>(null);
 
 	const { mutateAsync: importResume } = useMutation(orpc.resume.import.mutationOptions());
@@ -208,16 +288,17 @@ export function ImportResumeDialog({ data: dialogData }: { data?: DialogProps<"r
 			if (value.type === "" || (paste ? !pastedText.trim() : !value.file)) return;
 			if (value.type === "doc") return;
 
+			const submittedSequence = selectionSequence.current;
 			setIsImporting(true);
 
-			// A PDF parsed in the browser never touches a provider, so promising one would be a lie.
-			const isLocalImport =
-				(paste && !textAi) || (value.type === "pdf" && !hasUsableProvider) || (value.type === "docx" && !useAiForWord);
+			const usesAi =
+				!isGuest && (textAi || (value.type === "pdf" && hasUsableProvider) || (value.type === "docx" && useAiForWord));
+			const localText = !usesAi && (paste || value.type === "pdf" || value.type === "docx");
 
 			const toastId = toast.add({
 				type: "loading",
 				title: t`Importing your resume...`,
-				description: isLocalImport
+				description: !usesAi
 					? t`This may take a moment. Please do not close the window or refresh the page.`
 					: t`This may take a few minutes, depending on the response of the AI provider. Please do not close the window or refresh the page.`,
 			});
@@ -252,54 +333,28 @@ export function ImportResumeDialog({ data: dialogData }: { data?: DialogProps<"r
 					data = parseResumeJson(await value.file.text(), value.type as ResumeJsonFormat);
 				}
 
-				if (value.file && value.type === "pdf") {
-					if (isLoadingAiProviders) throw new ResumeImportError(t`Loading AI providers. Please try again in a moment.`);
-
-					if (hasUsableProvider) {
-						const base64 = await fileToBase64(value.file);
-
-						data = await client.ai.parsePdf({
-							file: { name: value.file.name, data: base64 },
-						});
-					} else {
-						const [{ extractPdfLines }, { parseResumeText }] = await Promise.all([
-							import("@/features/resume/import/pdf-text"),
-							import("@reactive-resume/import/plain-text"),
-						]);
-
-						const lines = await extractPdfLines(value.file);
-						if (lines.length === 0) {
-							throw new ResumeImportError(
-								t({
-									comment: "Error shown when a PDF has no extractable text layer during import",
-									message: "This PDF has no readable text. It is likely a scan, so there is nothing to import.",
-								}),
-							);
-						}
-
-						data = parseResumeText(lines.join("\n"));
-					}
-				}
-
-				if (value.file && value.type === "docx") {
-					if (useAiForWord) {
+				if (value.file && (value.type === "pdf" || value.type === "docx")) {
+					if (isGuest) {
+						if (recognized?.file !== value.file || recognized.type !== value.type)
+							throw new ResumeImportError(t`Wait for recognition to finish for the selected file.`);
+						data = structuredClone(recognized.data);
+					} else if (value.type === "pdf" ? hasUsableProvider || isLoadingAiProviders : useAiForWord) {
 						if (isLoadingAiProviders)
 							throw new ResumeImportError(t`Loading AI providers. Please try again in a moment.`);
 						if (!hasUsableProvider)
 							throw new ResumeImportError(
 								t`This feature requires a connected AI provider. Please set one up in the settings.`,
 							);
-						const base64 = await fileToBase64(value.file);
-						data = await client.ai.parseDocx({
-							mediaType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-							file: { name: value.file.name, data: base64 },
-						});
+						const file = { name: value.file.name, data: await fileToBase64(value.file) };
+						data =
+							value.type === "pdf"
+								? await client.ai.parsePdf({ file })
+								: await client.ai.parseDocx({
+										mediaType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+										file,
+									});
 					} else {
-						const [{ extractDocxText }, { parseResumeText }] = await Promise.all([
-							import("@/features/resume/import/docx-text"),
-							import("@reactive-resume/import/plain-text"),
-						]);
-						data = parseResumeText(await extractDocxText(value.file));
+						data = await readLocalDocument(value.file, value.type);
 					}
 				}
 
@@ -314,7 +369,7 @@ export function ImportResumeDialog({ data: dialogData }: { data?: DialogProps<"r
 
 				// Local text has no authored resume locale. Resolve it here, before either guest
 				// replacement or account import. Structured JSON keeps the parser's existing rules.
-				if (isLocalImport) data.metadata.page.locale = resolveLocale(i18n.locale);
+				if (localText) data.metadata.page.locale = resolveLocale(i18n.locale);
 
 				// PDF/Word recognition is inherently ambiguous. Warn before creating the new resume;
 				// JSON round-trips retain deliberate user-authored titles without an extra prompt.
@@ -341,6 +396,7 @@ export function ImportResumeDialog({ data: dialogData }: { data?: DialogProps<"r
 				}
 
 				if (dialogData?.onPrepared) {
+					if (submittedSequence !== selectionSequence.current) throw new Error("CANCELLED");
 					const onPrepared: (next: ResumeData, name?: string) => Promise<void> = dialogData.onPrepared;
 					if (importedName) await onPrepared(data, importedName);
 					else await onPrepared(data);
@@ -382,10 +438,39 @@ export function ImportResumeDialog({ data: dialogData }: { data?: DialogProps<"r
 
 	const type = useStore(form.store, (s) => s.values.type);
 	const file = useStore(form.store, (s) => s.values.file);
+	const localDocument = isGuest && (type === "pdf" || type === "docx");
+	useEffect(() => {
+		setRecognized(undefined);
+		setProgress("");
+		setRecognitionError("");
+		if (!isGuest || !file || (type !== "pdf" && type !== "docx") || !isOpen) return;
+		const controller = new AbortController();
+		parsing.current = controller;
+		setProgress(t`Reading the file in this browser…`);
+		void readLocalDocument(file, type, {
+			signal: controller.signal,
+			onProgress: ({ page, pageCount }) => {
+				if (pageCount && !controller.signal.aborted) setProgress(t`Reading page ${page} of ${pageCount}…`);
+			},
+		})
+			.then((data) => {
+				if (controller.signal.aborted) return;
+				setRecognized({ file, type, data });
+				setProgress(t`Recognition complete. Review the result before replacing this draft.`);
+			})
+			.catch((error: unknown) => {
+				if (controller.signal.aborted) return;
+				setProgress("");
+				setRecognitionError(describeImportFailure(error));
+			});
+		return () => controller.abort();
+	}, [file, isGuest, type, isOpen]);
 	const paste = type === "paste";
 	const aiRequired = (type === "docx" && useAiForWord) || (paste && useAiForText && hasUsableProvider);
 	const chooseSource = (text: boolean) => {
 		if (text === paste) return;
+		parsing.current?.abort();
+		++selectionSequence.current;
 		if (text) lastFileType.current = type;
 		form.setFieldValue("type", text ? "paste" : lastFileType.current);
 	};
@@ -398,15 +483,24 @@ export function ImportResumeDialog({ data: dialogData }: { data?: DialogProps<"r
 
 	const onUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
 		const selected = e.target.files?.[0];
+		e.target.value = "";
 		if (!selected) return;
+		parsing.current?.abort();
 		pendingNamedImport.current = null;
 		const sequence = ++selectionSequence.current;
 		setUseAiForWord(false);
 		form.setFieldValue("file", selected);
 		form.setFieldValue("type", "");
 		// #7: pre-select the source format from the file's content; the user can still override below.
-		const detected = await detectImportType(selected);
+		let detected: ImportType;
+		try {
+			detected = await detectImportType(selected);
+		} catch {
+			if (sequence === selectionSequence.current) setRecognitionError(t`The file could not be read. Choose it again.`);
+			return;
+		}
 		if (sequence !== selectionSequence.current) return;
+		detectedFile.current = { file: selected, type: detected };
 		lastFileType.current = detected;
 		if (form.getFieldValue("type") !== "paste") form.setFieldValue("type", detected);
 	};
@@ -513,6 +607,7 @@ export function ImportResumeDialog({ data: dialogData }: { data?: DialogProps<"r
 									<Input type="file" className="hidden" ref={inputRef} onChange={onUploadFile} />
 
 									<Button
+										type="button"
 										disabled={isImporting}
 										variant="outline"
 										className="h-auto w-full flex-col border-dashed py-8 font-normal"
@@ -668,7 +763,12 @@ export function ImportResumeDialog({ data: dialogData }: { data?: DialogProps<"r
 					</div>
 				)}
 
-				{pdfWithoutAi && (
+				{isGuest && type === "pdf" && (
+					<p className="rounded-md border border-dashed p-3 text-muted-foreground text-sm">
+						{t`PDF import reads text in this browser. Photos and page formatting are not imported.`}
+					</p>
+				)}
+				{pdfWithoutAi && !isGuest && (
 					<div className="rounded-md border border-dashed p-3 text-muted-foreground text-sm">
 						<Trans>
 							No AI provider is connected, so we will read the text out of the PDF here in your browser and fill in what
@@ -677,11 +777,31 @@ export function ImportResumeDialog({ data: dialogData }: { data?: DialogProps<"r
 					</div>
 				)}
 
+				{recognitionError && <p role="alert">{recognitionError}</p>}
+				{localDocument && (
+					<div className="flex flex-wrap items-center gap-2">
+						<p role="status">{progress}</p>
+						{recognized?.data.basics.name && <p>{recognized.data.basics.name}</p>}
+						<Button
+							type="button"
+							variant="outline"
+							disabled={isImporting}
+							onClick={() => {
+								++selectionSequence.current;
+								parsing.current?.abort();
+								form.setFieldValue("file", undefined);
+								form.setFieldValue("type", "");
+								lastFileType.current = "";
+							}}
+						>{t`Cancel import`}</Button>
+					</div>
+				)}
 				<DialogFooter>
 					<Button
 						type="submit"
 						disabled={
 							!type ||
+							(localDocument && (recognized?.file !== file || recognized?.type !== type)) ||
 							(paste ? !pastedText.trim() : !file) ||
 							type === "doc" ||
 							isImporting ||

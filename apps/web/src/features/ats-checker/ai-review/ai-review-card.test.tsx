@@ -7,7 +7,7 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { buildChinaReference } from "@reactive-resume/resume/china-job-rules";
 
-const mocks = vi.hoisted(() => ({ mutate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ mutate: vi.fn(), unavailableMessage: undefined as string | undefined }));
 const review: AtsAiReview = {
 	summary: "Check project ownership before rewriting.",
 	strengths: [],
@@ -30,11 +30,15 @@ vi.mock("@/libs/orpc/client", () => ({ orpc: { ai: { atsReview: { mutationOption
 vi.mock("@/features/settings/integrations/hooks/use-has-usable-ai-provider", () => ({
 	useHasUsableAiProvider: () => ({
 		usableProviders: [{ id: "provider-1" }],
-		hasUsableProvider: true,
+		hasUsableProvider: !mocks.unavailableMessage,
+		unavailableMessage: mocks.unavailableMessage,
 		isLoading: false,
 	}),
 }));
 vi.mock("@/features/settings/integrations/components/ai-provider-picker", () => ({ AiProviderPicker: () => null }));
+vi.mock("@tanstack/react-router", () => ({
+	Link: ({ to, children }: { to: string; children: import("react").ReactNode }) => <a href={to}>{children}</a>,
+}));
 const { AiReviewCard } = await import("./ai-review-card");
 
 function makeReport(): PdfAtsReport {
@@ -58,6 +62,7 @@ function makeReport(): PdfAtsReport {
 beforeEach(() => {
 	cleanup();
 	mocks.mutate.mockClear();
+	mocks.unavailableMessage = undefined;
 	i18n.loadAndActivate({ locale: "en", messages: {} });
 });
 
@@ -83,6 +88,16 @@ describe("opt-in AI report context", () => {
 			jobDescription: "Java",
 		});
 		expect(screen.getByText(/cn-truth-01/)).toBeTruthy();
+	});
+	it("shows the quota reason without asking users to connect an existing provider", () => {
+		mocks.unavailableMessage = "Today's free AI allowance is used up.";
+		render(
+			<I18nProvider i18n={i18n}>
+				<AiReviewCard report={makeReport()} fullText="Example" />
+			</I18nProvider>,
+		);
+		expect(screen.getByText(mocks.unavailableMessage)).toBeVisible();
+		expect(screen.queryByText(/Connect your own AI provider/)).toBeNull();
 	});
 	it("keeps old calls free of optional role and JD context", () => {
 		render(

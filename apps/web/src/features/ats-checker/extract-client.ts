@@ -72,12 +72,18 @@ export async function extractPdf(file: File, options: ExtractOptions = {}): Prom
 	const { GlobalWorkerOptions, getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
 	GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
 
+	options.signal?.throwIfAborted();
 	const data = new Uint8Array(await file.arrayBuffer());
+	options.signal?.throwIfAborted();
 
 	// fontExtraProperties keeps the real font objects reachable through commonObjs, which is the
 	// only honest source for Type 3 / invalid / non-embedded font facts.
 	const loadingTask = getDocument({ data, fontExtraProperties: true, ...pdfjsResourceOptions() });
 
+	const stop = () => {
+		void loadingTask.destroy().catch(() => undefined);
+	};
+	options.signal?.addEventListener("abort", stop, { once: true });
 	try {
 		const document = await loadingTask.promise;
 
@@ -92,6 +98,7 @@ export async function extractPdf(file: File, options: ExtractOptions = {}): Prom
 		if (isPasswordException(error)) throw new PdfPasswordRequiredError();
 		throw error;
 	} finally {
-		void loadingTask.destroy().catch(() => undefined);
+		options.signal?.removeEventListener("abort", stop);
+		if (!options.signal?.aborted) stop();
 	}
 }

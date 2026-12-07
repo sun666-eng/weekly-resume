@@ -1,9 +1,10 @@
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { ArrowLeftIcon, WarningIcon } from "@phosphor-icons/react";
-import { Link, useRouteContext } from "@tanstack/react-router";
+import { Link, useRouteContext, useSearch } from "@tanstack/react-router";
 import { Alert, AlertDescription, AlertTitle } from "@reactive-resume/ui/components/alert";
 import { buttonVariants } from "@reactive-resume/ui/components/button";
+import { keepAuthSearch } from "../redirect";
 
 function getErrorMessage(code: string | undefined): string {
 	switch (code) {
@@ -53,9 +54,8 @@ type AuthErrorPageProps = {
 
 export function AuthErrorPage({ code, description }: AuthErrorPageProps) {
 	const context = useRouteContext({ strict: false });
-	// Sign-in flows start signed out, so anyone who is already authenticated got here from the
-	// "link a provider" flow in settings and should land back there rather than on a login form.
-	const returnsToSettings = Boolean(context.session);
+	const { callbackURL, reauthenticate } = useSearch({ from: "/auth" });
+	const returnsToSettings = Boolean(context.session) && !reauthenticate && !callbackURL;
 
 	return (
 		<>
@@ -90,7 +90,7 @@ export function AuthErrorPage({ code, description }: AuthErrorPageProps) {
 					</Trans>
 				</Link>
 			) : (
-				<Link to="/auth/login" className={buttonVariants({ variant: "secondary" })}>
+				<Link to="/auth/login" search={keepAuthSearch} className={buttonVariants({ variant: "secondary" })}>
 					<ArrowLeftIcon />
 					<Trans comment="Action returning the visitor to the sign-in page after a failed sign-in">
 						Back to sign in

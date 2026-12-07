@@ -9,7 +9,7 @@ vi.mock("./storage", async (original) => ({
 	readGuestRaw: storage.read,
 	openGuestRecord: storage.open,
 }));
-const options = () => ({ enabled: true, origin: window.location.origin, locale: "zh-CN" });
+const options = () => ({ signedIn: false, enabled: true, origin: window.location.origin, locale: "zh-CN" });
 function record(): GuestRecord {
 	return {
 		version: 1,
@@ -113,6 +113,21 @@ describe("mounted guest entry bootstrap", () => {
 		expect(result.candidate?.snapshot.data).toBeDefined();
 		expect(await prepareGuestEntry(options())).toEqual(result);
 		expect(storage.open).toHaveBeenCalledTimes(1);
+	});
+	it("checks storage before resolving identity and shares only guest creation", async () => {
+		const { prepareGuestEntry } = await import("./entry-state");
+		const pending = prepareGuestEntry({ ...options(), signedIn: undefined });
+		const loggedIn = prepareGuestEntry({ ...options(), signedIn: true, enabled: undefined });
+		expect(await pending).toEqual({ kind: "awaiting-session" });
+		expect(await loggedIn).toEqual({ kind: "signed-in" });
+		expect(storage.open).not.toHaveBeenCalled();
+		const existing = record();
+		storage.read.mockResolvedValueOnce(existing).mockResolvedValueOnce(false);
+		expect(await prepareGuestEntry({ ...options(), signedIn: true })).toEqual({ kind: "ready", record: existing });
+		expect(await prepareGuestEntry({ ...options(), signedIn: true })).toEqual({ kind: "unknown", raw: false });
+		expect(storage.open).not.toHaveBeenCalled();
+		const restored = await prepareGuestEntry({ ...options(), signedIn: true, enabled: false }, existing.snapshot);
+		expect(restored.kind).toBe("ready");
 	});
 	it("disabled empty entry and mismatched origin create nothing", async () => {
 		const { prepareGuestEntry } = await import("./entry-state");

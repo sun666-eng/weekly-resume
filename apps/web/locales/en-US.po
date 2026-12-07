@@ -575,10 +575,6 @@ msgstr "AI"
 msgid "AI agent setup is unavailable right now. Please try again in a moment."
 msgstr "AI agent setup is unavailable right now. Please try again in a moment."
 
-#: src/routes/agent/-components/new-thread-setup.tsx
-msgid "AI agent setup is unavailable until REDIS_URL and ENCRYPTION_SECRET are configured."
-msgstr "AI agent setup is unavailable until REDIS_URL and ENCRYPTION_SECRET are configured."
-
 #: src/routes/builder/$resumeId/-components/ai-assistant.tsx
 msgid "AI assistant"
 msgstr "AI assistant"
@@ -588,28 +584,12 @@ msgid "AI provider"
 msgstr "AI provider"
 
 #: src/features/settings/integrations/components/ai-section.tsx
-msgid "AI provider management is unavailable until REDIS_URL and ENCRYPTION_SECRET are configured."
-msgstr "AI provider management is unavailable until REDIS_URL and ENCRYPTION_SECRET are configured."
-
-#: src/features/settings/integrations/components/ai-section.tsx
 msgid "AI provider management is unavailable. Please try again."
 msgstr "AI provider management is unavailable. Please try again."
 
 #: src/features/settings/integrations/components/ai-section.tsx
 msgid "AI Providers"
 msgstr "AI Providers"
-
-#: src/libs/error-message.ts
-msgid "AI providers are unavailable because ENCRYPTION_SECRET is not configured."
-msgstr "AI providers are unavailable because ENCRYPTION_SECRET is not configured."
-
-#: src/features/ats-checker/ai-review/ai-review-card.tsx
-msgid "AI providers are unavailable until ENCRYPTION_SECRET is configured."
-msgstr "AI providers are unavailable until ENCRYPTION_SECRET is configured."
-
-#: src/features/settings/integrations/components/ai-section.tsx
-msgid "AI providers require REDIS_URL and ENCRYPTION_SECRET to be configured."
-msgstr "AI providers require REDIS_URL and ENCRYPTION_SECRET to be configured."
 
 #: src/features/homepage/feature-explorer.tsx
 msgid "AI, when you want it"
@@ -6425,10 +6405,6 @@ msgid "The agent needs your input."
 msgstr "The agent needs your input."
 
 #: src/libs/error-message.ts
-msgid "The AI agent workspace is unavailable because REDIS_URL or ENCRYPTION_SECRET is not configured."
-msgstr "The AI agent workspace is unavailable because REDIS_URL or ENCRYPTION_SECRET is not configured."
-
-#: src/libs/error-message.ts
 msgid "The AI response could not be parsed."
 msgstr "The AI response could not be parsed."
 
@@ -8858,3 +8834,321 @@ msgstr "Back to home"
 #. js-lingui-explicit-id
 msgid "auth.placeholder.email"
 msgstr "john.doe@example.com"
+
+msgid "当前操作未完成，内容仍保留。请重试或取回本机备份。"
+msgstr "Your draft is still here. Retry or export a local backup."
+
+msgid "已停止旧操作接续。请核对当前账号和草稿后重新选择操作。"
+msgstr "The account or action changed. Check the current account and draft before continuing."
+
+msgid "请先完成输入、编辑弹窗、照片处理或当前保存操作。内容仍保留在本页。"
+msgstr "Finish editing, processing the photo or saving before leaving this page."
+
+msgid "尚未完成本机暂存，已留在本页。请重试或取回本机备份后再离开。"
+msgstr "Local changes could not be saved. Retry or take a backup before leaving."
+
+msgid "草稿已超过七天未使用，仍为你保留。可继续编辑、取回备份或主动清除。"
+msgstr "This draft has been here for over a week. You can continue editing, back it up or clear it."
+
+msgid "草稿无法恢复，未写入任何默认数据。请取回原始记录。"
+msgstr "This draft could not be restored. Retrieve the original record."
+
+msgid "找不到此次接续操作。草稿仍保留，请重新选择保存或导出。"
+msgstr "This action is no longer available. Choose an action again from your local draft."
+
+msgid "此次接续操作暂未读取成功。草稿仍保留，请重试或取回备份。"
+msgstr "The pending action could not be read. Retry or take a local backup."
+
+msgid "请先完成输入、编辑弹窗或照片处理。"
+msgstr "Finish editing or processing the photo, then close any open editor dialog."
+
+msgid "操作已过期或账号变化。请重新核对；草稿仍保留。"
+msgstr "The action expired or the account changed. Review the draft again."
+
+msgid "这份草稿已保存，但账号中的简历后来有修改。请前往账号查看并核对，本地内容继续保留，不自动导出或覆盖。"
+msgstr "The account version has been edited since this draft was saved. Open it to review the changes. Your local copy is preserved."
+
+msgid "当前快照已保存到账号；另一页可能有更新，本地草稿继续保留。请核对后再下载。"
+msgstr "This revision was saved. Another tab may contain edits. Review both versions before continuing."
+
+msgid "保存结果尚未确认或内容／账号已变化。本地草稿保留；请沿用原请求核对或重试，不能据此判断云端尚未保存。"
+msgstr "The save result is unconfirmed. Retry this same request to check it. Your local draft is preserved."
+
+msgid "本次保存请求被拒绝。本地草稿和照片保留，可取回备份；若此前保存结果未确认，请沿用原请求核对。"
+msgstr "The save request was declined. Your local draft and photo are available. You can retry the original request or take a backup."
+
+msgid "保存请求未完成，内容仍保留在本页。请核对账号、操作及本机暂存，或取回备份。"
+msgstr "The save did not finish. Check the account and local draft, or take a backup."
+
+msgid "暂未打开账号版本。请核对当前账号和本机暂存，或先取回备份；本地草稿继续保留。"
+msgstr "Could not open the account version. Check your account and local changes, or take a backup."
+
+msgid "本机备份文件已准备，已尝试下载。请确认下载结果。"
+msgstr "The local backup was sent to the browser. Check your downloads."
+
+msgid "备份未完成，尚未完成保护。当前内容仍保留在本页，请勿关闭。"
+msgstr "The backup did not finish. Keep this page open and retry."
+
+msgid "未清除：内容变化或另一页仍可能编辑。请先核对，本地内容继续保留。"
+msgstr "The draft was kept because it changed or another tab may still be editing it."
+
+msgid "还有本地更新或暂存失败，请先核对并取回备份，不能直接切换到旧的账号版本。"
+msgstr "Could not open the account editor. Review your account and local changes, then retry."
+
+msgid "取回原始记录"
+msgstr "Retrieve original record"
+
+msgid "返回草稿入口"
+msgstr "Back to local drafts"
+
+msgid "草稿保存与接续"
+msgstr "Save and continue"
+
+msgid "关闭并继续编辑"
+msgstr "Close and continue editing"
+
+msgid "已保存到账号，继续下载／打印"
+msgstr "Retry download or print"
+
+msgid "打开账号编辑器"
+msgstr "Open account editor"
+
+msgid "查看账号中的版本"
+msgstr "View account version"
+
+msgid "将保存到：{0}"
+msgstr "Save to {0}"
+
+msgid "保存到此账号并继续"
+msgstr "Save to this account and continue"
+
+msgid "账号或操作已变化；本机草稿保留"
+msgstr "Account or action changed. Local draft retained."
+
+msgid "已尝试准备文件；若下载或打印未开始，请点击继续"
+msgstr "File sent to the browser. Retry if the download or print did not start."
+
+msgid "账号版本已有后续修改；本机草稿保留"
+msgstr "Account version changed. Local draft retained."
+
+msgid "保存结果暂未确认"
+msgstr "Save result unconfirmed"
+
+msgid "本次保存请求未完成"
+msgstr "Save request incomplete"
+
+msgid "Confirm the account where you want to save this draft before downloading."
+msgstr "Confirm the account where you want to save this draft before downloading."
+
+msgid "This photo could not be read. Choose it again or remove it before saving. A text-only backup is available."
+msgstr "This photo could not be read. Choose it again or remove it before saving. A text-only backup is available."
+
+msgid "Could not verify the draft site. Retry or take a local backup."
+msgstr "Could not verify the draft site. Retry or take a local backup."
+
+msgid "Your account could not be verified. Your draft is saved in this browser."
+msgstr "Your account could not be verified. Your draft is saved in this browser."
+
+msgid "Download DOCX"
+msgstr "Download DOCX"
+
+msgid "Download Markdown"
+msgstr "Download Markdown"
+
+msgid "Download JSON"
+msgstr "Download JSON"
+
+msgid "The JSON can contain hidden sections and private notes. Use a local backup to include the photo itself."
+msgstr "The JSON can contain hidden sections and private notes. Use a local backup to include the photo itself."
+
+msgid "Check account again"
+msgstr "Check account again"
+
+msgid "The displayed version was saved. Another tab may have newer edits. Review before continuing."
+msgstr "The displayed version was saved. Another tab may have newer edits. Review before continuing."
+
+msgid "Another tab updated this draft. Cancel the import, back up any edits on this page, then refresh and reselect the file."
+msgstr "Another tab updated this draft. Cancel the import, back up any edits on this page, then refresh and reselect the file."
+
+msgid "The local draft changed. Review the latest version before continuing."
+msgstr "The local draft changed. Review the latest version before continuing."
+
+msgid "Saved to your account. The next action could not finish. Please retry."
+msgstr "Saved to your account. The next action could not finish. Please retry."
+
+msgid "This local draft has changed since it was saved. View the account version or save the current draft as a new resume."
+msgstr "This local draft has changed since it was saved. View the account version or save the current draft as a new resume."
+
+msgid "The account copy was deleted. You can save a new private copy."
+msgstr "The account copy was deleted. You can save a new private copy."
+
+msgid "Saved as a private resume. Your local draft is still available."
+msgstr "Saved as a private resume. Your local draft is still available."
+
+msgid "The draft or account copy changed. Review the latest version or save a separate copy."
+msgstr "The draft or account copy changed. Review the latest version or save a separate copy."
+
+msgid "Export a local backup?"
+msgstr "Export a local backup?"
+
+msgid "This backup includes personal information and private notes. If a photo cannot be read, you can export the text separately."
+msgstr "This backup includes personal information and private notes. If a photo cannot be read, you can export the text separately."
+
+msgid "The photo could not be read. Download a text-only backup?"
+msgstr "The photo could not be read. Download a text-only backup?"
+
+msgid "Replace the current local draft with the imported content?"
+msgstr "Replace the current local draft with the imported content?"
+
+msgid "To keep the current version, cancel and export a local backup first."
+msgstr "To keep the current version, cancel and export a local backup first."
+
+msgid "Clear this local draft, its photos and pending actions?"
+msgstr "Clear this local draft, its photos and pending actions?"
+
+msgid "This cannot be undone."
+msgstr "This cannot be undone."
+
+msgid "This action expired or was cancelled. Your local draft is available."
+msgstr "This action expired or was cancelled. Your local draft is available."
+
+msgid "Review and save a new copy"
+msgstr "Review and save a new copy"
+
+msgid "Checking your account…"
+msgstr "Checking your account…"
+
+msgid "Save the displayed draft and photo as a private resume."
+msgstr "Save the displayed draft and photo as a private resume."
+
+msgid "Sign in, then confirm which account should receive your draft."
+msgstr "Sign in, then confirm which account should receive your draft."
+
+msgid "Sign in to continue"
+msgstr "Sign in to continue"
+
+msgid "Draft {0}, revision {1}"
+msgstr "Draft {0}, revision {1}"
+
+msgid "Reading the file in this browser…"
+msgstr "Reading the file in this browser…"
+
+msgid "Reading page {page} of {pageCount}…"
+msgstr "Reading page {page} of {pageCount}…"
+
+msgid "Recognition complete. Review the result before replacing this draft."
+msgstr "Recognition complete. Review the result before replacing this draft."
+
+msgid "The file could not be read. Choose it again."
+msgstr "The file could not be read. Choose it again."
+
+msgid "AI availability could not be checked. Please retry."
+msgstr "AI availability could not be checked. Please retry."
+
+msgid "Today's free AI allowance is used up."
+msgstr "Today's free AI allowance is used up."
+
+msgid "The free AI allowance is temporarily unavailable."
+msgstr "The free AI allowance is temporarily unavailable."
+
+msgid "The AI assistant service is unavailable. Please try again later."
+msgstr "The AI assistant service is unavailable. Please try again later."
+
+msgid "Could not copy the link."
+msgstr "Could not copy the link."
+
+msgid "Save to account"
+msgstr "Save to account"
+
+msgid "Print"
+msgstr "Print"
+
+msgid "Could not save the replacement in this browser. Check the available storage and reopen the draft to check for newer edits."
+msgstr "Could not save the replacement in this browser. Check the available storage and reopen the draft to check for newer edits."
+
+msgid "The photo could not be imported. Choose a readable photo of at most 10 MiB and try again."
+msgstr "The photo could not be imported. Choose a readable photo of at most 10 MiB and try again."
+
+msgid "This browser has too little storage for the import. Free some space and try again."
+msgstr "This browser has too little storage for the import. Free some space and try again."
+
+msgid "Wait for recognition to finish for the selected file."
+msgstr "Wait for recognition to finish for the selected file."
+
+msgid "PDF import reads text in this browser. Photos and page formatting are not imported."
+msgstr "PDF import reads text in this browser. Photos and page formatting are not imported."
+
+msgid "The draft or account changed during import. Review the current draft and reopen the import."
+msgstr "The draft or account changed during import. Review the current draft and reopen the import."
+
+msgid "Finish the current draft operation, then try the import again."
+msgstr "Finish the current draft operation, then try the import again."
+
+msgid "Importing also replaces this draft’s photo and private notes. To keep them, cancel and export a local backup first."
+msgstr "Importing also replaces this draft’s photo and private notes. To keep them, cancel and export a local backup first."
+
+msgid "The imported version was saved locally. Reopen the draft to review it."
+msgstr "The imported version was saved locally. Reopen the draft to review it."
+
+msgid "The draft could not be saved in this browser. Free some space or export a local backup."
+msgstr "The draft could not be saved in this browser. Free some space or export a local backup."
+
+msgid "Another tab changed this draft. Back up edits from this page before reopening it."
+msgstr "Another tab changed this draft. Back up edits from this page before reopening it."
+
+msgid "The account copy differs from this draft. You can save a new private copy."
+msgstr "The account copy differs from this draft. You can save a new private copy."
+
+msgid "This local draft is no longer in this browser."
+msgstr "This local draft is no longer in this browser."
+
+msgid "This browser has another active local draft."
+msgstr "This browser has another active local draft."
+
+msgid "This browser could not read the local draft. Retry from the draft entry."
+msgstr "This browser could not read the local draft. Retry from the draft entry."
+
+msgid "Open the current local draft"
+msgstr "Open the current local draft"
+
+msgid "Create a local draft"
+msgstr "Create a local draft"
+
+msgid "This action belongs to a different account. Review the draft for your current account."
+msgstr "This action belongs to a different account. Review the draft for your current account."
+
+msgid "You signed out of the account for this action. Sign in again and confirm the recipient."
+msgstr "You signed out of the account for this action. Sign in again and confirm the recipient."
+
+msgid "Continue with the current account"
+msgstr "Continue with the current account"
+
+msgid "Sign in again to continue"
+msgstr "Sign in again to continue"
+
+msgid "Review the latest draft and continue"
+msgstr "Review the latest draft and continue"
+
+msgid "Retry download or print"
+msgstr "Retry download or print"
+
+msgid "Continue to download or print"
+msgstr "Continue to download or print"
+
+msgid "Statistics could not be loaded."
+msgstr "Statistics could not be loaded."
+
+msgid "Loading statistics…"
+msgstr "Loading statistics…"
+
+msgid "Set up a personal AI provider"
+msgstr "Set up a personal AI provider"
+
+msgid "Your account could not be verified. Retry to open the correct workspace."
+msgstr "Your account could not be verified. Retry to open the correct workspace."
+
+msgid "Checking AI availability…"
+msgstr "Checking AI availability…"
+
+msgid "Secure storage for personal AI keys is unavailable. Please contact the site administrator."
+msgstr "Secure storage for personal AI keys is unavailable. Please contact the site administrator."

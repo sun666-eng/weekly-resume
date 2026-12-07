@@ -6,14 +6,14 @@ import { BrandIcon } from "@reactive-resume/ui/components/brand-icon";
 function extractLocalDraftId(callbackURL?: string): string | undefined {
 	if (!callbackURL) return;
 	const pathname = callbackURL.split(/[?#]/, 1)[0] ?? "";
-	const match = /^\/local-draft\/edit\/([^/]+)$/.exec(pathname);
+	const match = /^\/local-draft\/edit\/([^/]+)\/?$/.exec(pathname);
 	return match?.[1];
 }
 
 export function AuthLayout() {
 	const { callbackURL } = useSearch({ from: "/auth" });
 	const localDraftId = extractLocalDraftId(callbackURL);
-	const isLocalDraftEntry = callbackURL?.split(/[?#]/, 1)[0] === "/local-draft";
+	const isLocalDraftEntry = /^\/local-draft\/?$/.test(callbackURL?.split(/[?#]/, 1)[0] ?? "");
 
 	return (
 		<div className="fade-in-0 slide-in-from-top-4 mx-auto flex min-h-svh w-dvw max-w-sm animate-in flex-col justify-center gap-y-6 px-4 xs:px-0 py-8 duration-300 ease-(--ease-out-strong)">

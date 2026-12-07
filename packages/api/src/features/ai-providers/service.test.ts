@@ -58,6 +58,7 @@ vi.mock("drizzle-orm", () => ({
 }));
 vi.mock("../ai/credentials", () => ({
 	isCredentialEncryptionConfigured: vi.fn(() => true),
+	isAgentEnvironmentConfigured: vi.fn(() => true),
 	assertCredentialEncryptionConfigured: vi.fn(),
 	decryptCredential: vi.fn(() => "decrypted-key"),
 	encryptCredential: vi.fn(),
@@ -79,7 +80,7 @@ const config = vi.hoisted(() => ({
 	SYSTEM_AI_ENDPOINTS_JSON: undefined as string | undefined,
 }));
 vi.mock("@reactive-resume/env/server", () => ({ env: config }));
-const { isCredentialEncryptionConfigured } = await import("../ai/credentials");
+const { isAgentEnvironmentConfigured, isCredentialEncryptionConfigured } = await import("../ai/credentials");
 const { aiProvidersService } = await import("./service");
 
 function providerRow(overrides: Record<string, unknown> = {}) {
@@ -138,6 +139,15 @@ describe("aiProvidersService", () => {
 			apiKey: config.SYSTEM_AI_API_KEY,
 		});
 	});
+	it("reports an unavailable assistant before returning providers or looking up quota", async () => {
+		vi.mocked(isAgentEnvironmentConfigured).mockReturnValueOnce(false);
+		await expect(aiProvidersService.list({ userId: "synthetic-user", forAgent: true })).rejects.toMatchObject({
+			code: "AGENT_ENVIRONMENT_UNAVAILABLE",
+			status: 412,
+		});
+		expect(dbMock.select).not.toHaveBeenCalled();
+	});
+
 	it.each(["update", "delete", "test"] as const)(
 		"rejects %s on the virtual ID before accessing the database",
 		async (method) => {

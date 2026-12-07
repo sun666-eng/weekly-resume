@@ -13,8 +13,11 @@ import { GuestLanding } from "./entry";
 const fixture = vi.hoisted(() => ({
 	prepare: vi.fn(),
 	navigate: vi.fn(),
+	session: { data: null as { user: { id: string } } | null, isPending: false },
 	config: { enabled: true, origin: "http://localhost:3000" },
 }));
+vi.mock("@/libs/auth/client", () => ({ authClient: { useSession: () => fixture.session } }));
+vi.mock("@/hooks/use-confirm", () => ({ useConfirm: () => vi.fn().mockResolvedValue(true) }));
 vi.mock("./entry-state", () => ({ prepareGuestEntry: fixture.prepare }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: fixture.config, refetch: vi.fn() }) }));
 vi.mock("@/libs/orpc/client", () => ({ orpc: { resume: { guestConfig: { queryOptions: () => ({}) } } } }));
@@ -24,6 +27,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 beforeEach(() => {
 	vi.resetAllMocks();
+	fixture.session = { data: null, isPending: false };
 	i18n.activate("en-US");
 });
 afterEach(cleanup);
@@ -72,6 +76,14 @@ it("keeps restore pending, then automatically replaces the entry route without a
 	);
 });
 
+it("keeps the loading screen while redirecting a signed-in empty entry to the dashboard", async () => {
+	fixture.session = { data: { user: { id: "account" } }, isPending: false };
+	fixture.prepare.mockResolvedValue({ kind: "signed-in" });
+	mount();
+	await waitFor(() => expect(fixture.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/dashboard", replace: true }));
+	expect(fixture.prepare).toHaveBeenCalledWith(expect.objectContaining({ signedIn: true }));
+	expect(screen.getByRole("status")).toBeVisible();
+});
 it("shows a themed recovery view and original retrieval without navigating or replacing unknown data", async () => {
 	fixture.prepare.mockResolvedValue({ kind: "unknown", raw: { version: 99, original: "虚构数据" } });
 	mount();

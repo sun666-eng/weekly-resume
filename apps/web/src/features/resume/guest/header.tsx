@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { DotsThreeIcon, DownloadSimpleIcon, FileTextIcon, InfoIcon } from "@phosphor-icons/react";
+import { DotsThreeIcon, DownloadSimpleIcon, FileTextIcon, InfoIcon, SparkleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@reactive-resume/ui/components/button";
 import {
@@ -9,7 +9,9 @@ import {
 	PopoverTitle,
 	PopoverTrigger,
 } from "@reactive-resume/ui/components/popover";
+import { toast } from "@reactive-resume/ui/components/toast";
 import { useDialogStore } from "@/dialogs/store";
+import { localDraftImportMessage } from "@/features/resume/import/errors";
 import { useResumeStore } from "../builder/draft";
 import { ResumeDownloadDialog } from "../export/download-dialog";
 import { useGuestEditor } from "./context";
@@ -40,7 +42,11 @@ export function GuestHeader() {
 					<FileTextIcon className="hidden shrink-0 sm:block" />
 					<span className="min-w-0 text-start">
 						<span className="block truncate font-medium">{t({ id: "guest.local", message: "Local draft" })}</span>
-						<span role="status" title={guest.status} className="block truncate text-muted-foreground text-xs">
+						<span
+							role="status"
+							title={status ? i18n._(status) : guest.status}
+							className="block truncate text-muted-foreground text-xs"
+						>
 							{status ? i18n._(status) : guest.status}
 						</span>
 					</span>
@@ -53,6 +59,14 @@ export function GuestHeader() {
 				</PopoverContent>
 			</Popover>
 			<div className="hidden sm:block sm:flex-1" />
+			<Button
+				size="icon-sm"
+				variant="ghost"
+				aria-label={t`Open AI assistant`}
+				onClick={() => void guest.requestAction("ai")}
+			>
+				<SparkleIcon />
+			</Button>
 			<Button
 				size="sm"
 				variant="outline"
@@ -123,7 +137,7 @@ export function GuestHeader() {
 						className="justify-start"
 						onClick={() => {
 							setMoreOpen(false);
-							useDialogStore.getState().openDialog("resume.import", { onPrepared: guest.replaceData });
+							useDialogStore.getState().openDialog("resume.import", { onPrepared: guest.prepareReplacement() });
 						}}
 					>
 						{t({ id: "guest.import", message: "Import" })}
@@ -136,19 +150,25 @@ export function GuestHeader() {
 							accept=".json,application/json"
 							onChange={(event) => {
 								const file = event.target.files?.[0];
+								if (file) setMoreOpen(false);
+								const replace = guest.prepareReplacement();
 								if (file)
 									void file
 										.text()
 										.then(restoreLocalBackup)
-										.then((value) => guest.replaceData(value.data, value.name))
-										.catch(() =>
-											window.alert(
-												t({
-													id: "guest.entry.failed",
-													message: "Recovery did not finish. Existing data has not been replaced.",
-												}),
-											),
-										);
+										.then((value) => replace(value.data, value.name))
+										.catch((error: unknown) => {
+											if (error instanceof Error && error.message === "CANCELLED") return;
+											toast.add({
+												type: "error",
+												description:
+													localDraftImportMessage(error) ??
+													t({
+														id: "guest.entry.failed",
+														message: "Recovery did not finish. Existing data has not been replaced.",
+													}),
+											});
+										});
 								event.target.value = "";
 							}}
 						/>

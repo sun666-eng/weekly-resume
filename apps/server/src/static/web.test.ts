@@ -318,6 +318,69 @@ describe("web app fallback classification", () => {
 	});
 });
 
+describe("marketing root preloads", () => {
+	const shell = '<html><head><script type="module" crossorigin src="/assets/app.js"></script></head></html>';
+	const manifest = JSON.stringify({
+		"src/routes/_home/index.tsx?tsr-split=component": {
+			file: "assets/_home-test.js",
+			imports: ["ui", "app"],
+			css: ["assets/home.css"],
+			dynamicImports: ["playground"],
+		},
+		"src/routes/_home/route.tsx?tsr-split=component": {
+			file: "assets/layout.js",
+			imports: ["ui"],
+			css: ["assets/layout.css"],
+		},
+		ui: { file: "assets/shared.js", css: ["assets/shared.css", "assets/home.css"] },
+		app: { file: "assets/app.js" },
+		playground: { file: "assets/playground.js" },
+		"locales/zh-CN.po": { file: "assets/zh.js" },
+		"locales/en-US.po": { file: "assets/en.js" },
+	});
+	beforeEach(() => {
+		vi.resetModules();
+		mocks.env.ROOT_RESUME_ID = undefined;
+		vi.mocked(fs.readFile)
+			.mockReset()
+			.mockImplementation(async (path) => (String(path).endsWith("/manifest.json") ? manifest : shell));
+	});
+	it.each([
+		["", "zh"],
+		["locale=%65n-US", "en"],
+		["locale=bogus", "zh"],
+		["locale=%E0%A4%A", "zh"],
+	])("preloads the route's static modules, CSS and selected catalog for cookie %s", async (cookie, locale) => {
+		const { handleWebApp } = await import("./web");
+		const request = new Request("https://example.com/", { headers: { cookie } });
+		const response = await handleWebApp(request);
+		const html = await response.text();
+		expect(response.headers.get("Vary")?.split(/,\s*/)).toEqual(expect.arrayContaining(["Cookie", "Accept-Encoding"]));
+		expect(response.headers.get("Cache-Control")).toBe("no-cache");
+		expect(html).toContain('<meta name="weekly-marketing-home" content="1">');
+		for (const name of ["_home-test", "layout", "shared", locale])
+			expect(html).toContain(`<link rel="modulepreload" crossorigin href="/assets/${name}.js">`);
+		for (const name of ["home", "layout", "shared"])
+			expect(html.split(`<link rel="preload" as="style" crossorigin href="/assets/${name}.css">`)).toHaveLength(2);
+		expect(html).not.toContain(`/assets/${locale === "en" ? "zh" : "en"}.js`);
+		expect(html).not.toContain("playground.js");
+		expect(html).not.toContain('href="/assets/app.js"');
+	});
+	it("serves the shell on a transient manifest read failure and retries on the next request", async () => {
+		let reads = 0;
+		vi.mocked(fs.readFile).mockImplementation((path) => {
+			if (!String(path).endsWith("/manifest.json")) return Promise.resolve(shell);
+			if (++reads === 1) return Promise.reject(new Error("file temporarily unavailable"));
+			return Promise.resolve(manifest);
+		});
+		const { handleWebApp } = await import("./web");
+		const root = new Request("https://example.com/");
+		expect(await (await handleWebApp(root)).text()).not.toContain("modulepreload");
+		for (let i = 0; i < 2; i++) expect(await (await handleWebApp(root)).text()).toContain("/assets/_home-test.js");
+		expect(reads).toBe(2);
+	});
+});
+
 describe("configured root shell", () => {
 	it.each(["GET", "HEAD"])("serves no-store noindex headers for %s", async (method) => {
 		mocks.env.ROOT_RESUME_ID = "private-or-missing-id";

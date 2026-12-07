@@ -167,7 +167,7 @@ describe("ForgotPasswordPage", () => {
 		await user.type(screen.getByLabelText("New Password"), "updated-passphrase");
 		await user.click(verify);
 		expect(mocks.resetPassword).toHaveBeenCalledOnce();
-		expect(mocks.navigate).toHaveBeenCalledWith({ to: "/auth/login", replace: true });
+		expect(mocks.navigate).toHaveBeenCalledWith({ to: "/auth/login", replace: true, search: expect.any(Function) });
 	});
 
 	it("blocks every email until the server retry duration expires, including form submission", async () => {
@@ -264,7 +264,7 @@ describe("ForgotPasswordPage", () => {
 			{ email: "member@example.test", otp: "012345", password: "updated-passphrase" },
 			expect.any(Object),
 		);
-		expect(mocks.navigate).toHaveBeenCalledWith({ to: "/auth/login", replace: true });
+		expect(mocks.navigate).toHaveBeenCalledWith({ to: "/auth/login", replace: true, search: expect.any(Function) });
 	});
 	it.each([
 		["INVALID_OTP", "Incorrect verification code"],

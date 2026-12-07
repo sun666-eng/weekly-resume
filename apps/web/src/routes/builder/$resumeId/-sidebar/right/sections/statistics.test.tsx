@@ -64,9 +64,9 @@ const renderStats = () =>
 	);
 
 describe("StatisticsSectionBuilder", () => {
-	it("renders nothing while the query result is undefined", () => {
-		const { container } = renderStats();
-		expect(container.textContent).toBe("");
+	it("shows a loading status in the statistics section before results arrive", () => {
+		renderStats();
+		expect(screen.getByRole("status")).toHaveTextContent("Loading statistics…");
 	});
 
 	it("renders the private hint when isPublic=false", () => {

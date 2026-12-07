@@ -1,10 +1,12 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ForgotPasswordPage } from "@/features/auth/pages/forgot-password";
+import { keepAuthSearch } from "@/features/auth/redirect";
 
 export const Route = createFileRoute("/auth/forgot-password")({
 	component: RouteComponent,
-	beforeLoad: ({ context }) => {
-		if (context.flags.disableEmailAuth) throw redirect({ to: "/auth/login", replace: true });
+	beforeLoad: ({ context, search }) => {
+		if (context.flags.disableEmailAuth)
+			throw redirect({ to: "/auth/login", search: keepAuthSearch(search), replace: true });
 	},
 });
 

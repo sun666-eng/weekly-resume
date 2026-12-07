@@ -5,12 +5,12 @@ import { defaultResumeData } from "@reactive-resume/schema/resume/default";
 import { captureGuestSnapshot } from "./snapshot";
 import { guestRecordSchema, openGuestRecord, readGuestRaw } from "./storage";
 
-type EntryOptions = { enabled: boolean; origin: string; locale: string };
+type EntryOptions = { enabled?: boolean; origin?: string; locale: string; signedIn?: boolean };
 export type GuestEntryResult =
 	| { kind: "ready"; record: GuestRecord }
 	| { kind: "unknown"; raw: unknown }
 	| { kind: "unavailable"; candidate?: GuestRecord }
-	| { kind: "disabled" | "origin" };
+	| { kind: "disabled" | "origin" | "awaiting-config" | "awaiting-session" | "signed-in" };
 
 let opening: Promise<GuestEntryResult> | undefined;
 let memoryCandidate: GuestRecord | undefined;
@@ -31,7 +31,7 @@ async function createCandidate(locale: string, restored?: { data: ResumeData; na
 	};
 }
 
-async function prepare(
+export async function prepareGuestEntry(
 	options: EntryOptions,
 	restored?: { data: ResumeData; name: string },
 ): Promise<GuestEntryResult> {
@@ -47,9 +47,19 @@ async function prepare(
 		return existing.success ? { kind: "ready", record: existing.data } : { kind: "unknown", raw };
 	}
 	if (memoryCandidate) return { kind: "unavailable", candidate: memoryCandidate };
+	if (options.signedIn === undefined) return { kind: "awaiting-session" };
+	if (options.signedIn && !restored) return { kind: "signed-in" };
+	if (options.enabled === undefined || !options.origin) return { kind: "awaiting-config" };
 	if (!options.enabled && !restored) return { kind: "disabled" };
 	if (window.location.origin !== options.origin) return { kind: "origin" };
-	const candidate = await createCandidate(options.locale, restored);
+	opening ??= openCandidate(options.locale, restored).finally(() => {
+		opening = undefined;
+	});
+	return opening;
+}
+
+async function openCandidate(locale: string, restored?: { data: ResumeData; name: string }): Promise<GuestEntryResult> {
+	const candidate = await createCandidate(locale, restored);
 	try {
 		// The IDB transaction chooses the winner if another tab created a draft meanwhile.
 		const record = await openGuestRecord(candidate, "");
@@ -59,14 +69,4 @@ async function prepare(
 		memoryCandidate = candidate;
 		return { kind: "unavailable", candidate };
 	}
-}
-
-/** Called only by the mounted entry component, never by a route loader/preload. */
-export function prepareGuestEntry(options: EntryOptions, restored?: { data: ResumeData; name: string }) {
-	if (!opening) {
-		opening = prepare(options, restored).finally(() => {
-			opening = undefined;
-		});
-	}
-	return opening;
 }
