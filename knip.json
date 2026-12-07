@@ -3,7 +3,14 @@
 	"tags": ["-lintignore"],
 	"workspaces": {
 		"apps/web": {
-			"entry": ["lingui.config.ts", "vite.config.ts", "vitest.config.ts"],
+			"entry": [
+				"lingui.config.ts",
+				"scripts/generate-zh-cn-template-pdfs.ts",
+				"vite.config.ts",
+				"vitest.config.ts",
+				"vitest.setup.web.ts"
+			],
+			"ignoreDependencies": ["@phosphor-icons/web"],
 			"vite": {
 				"config": []
 			},
@@ -62,10 +69,24 @@
 			]
 		},
 		"tooling": {
-			"entry": ["issue-labels.mjs"]
+			"entry": [
+				"bundle-release-fonts.mjs",
+				"cjk-subset/verify-build.mjs",
+				"compact-font-metadata.mjs",
+				"docx-header-acceptance.mts",
+				"generate-pdf-icons.mjs",
+				"issue-labels.mjs"
+			]
 		},
 		"packages/api": {
-			"ignoreDependencies": ["ioredis"]
+			"entry": ["tests/guest-photo-crash.ts"]
+		},
+		"packages/ui": {
+			"entry": ["lingui.config.ts", "vitest.config.ts", "vitest.setup.ts"],
+			"ignoreDependencies": ["@phosphor-icons/web"],
+			"vitest": {
+				"config": []
+			}
 		}
 	},
 	"ignoreDependencies": ["@reactive-resume/config"]

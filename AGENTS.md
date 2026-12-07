@@ -113,7 +113,9 @@ sudo docker compose -f compose.dev.yml up -d postgres                           
 sudo docker compose -f compose.dev.yml up -d postgres redis seaweedfs seaweedfs_create_bucket   # full infra
 dotenvx run -f .env.local -- pnpm dev            # port 3000 (dev:web for web only)
 dotenvx run -f .env.local -- pnpm db:generate    # db:migrate to apply
-pnpm check                                       # Biome — WRITE-CAPABLE (--write --unsafe)
+pnpm check                                       # Biome — WRITE-CAPABLE (--write, safe fixes only)
+pnpm check:file-size                             # Ratchet: new TS/TSX <= 400 lines; grandfathered files cannot grow
+pnpm knip                                        # Unused files, exports, types, and dependencies audit
 pnpm test
 pnpm typecheck
 pnpm build

@@ -200,6 +200,33 @@ jobs:
         if: matrix.check == 'quality'
         run: pnpm exec markdownlint-cli2
 
+      - name: Check source file size ratchet
+        if: matrix.check == 'quality'
+        run: pnpm run check:file-size
+
+      - name: Report dead code with knip
+        if: matrix.check == 'quality'
+        # Diagnostic only until remaining unused exports and lockfile-backed dependencies are cleaned up.
+        run: |
+          knip_log="$RUNNER_TEMP/knip-report.log"
+          if pnpm run knip >"$knip_log" 2>&1; then
+            knip_status=0
+          else
+            knip_status=$?
+          fi
+          cat "$knip_log"
+          if [ "$knip_status" -ne 0 ]; then
+            printf '::warning title=knip dead-code audit::exit=%s; diagnostic only until existing findings are cleaned up\n' "$knip_status"
+          fi
+          {
+            printf '\n### Dead-code audit (knip)\n\nExit code: %s.\n' "$knip_status"
+            if [ "$knip_status" -ne 0 ]; then
+              printf '\n~~~text\n'
+              tail -n 60 "$knip_log"
+              printf '\n~~~\n'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Check workflow syntax and shell scripts
         if: matrix.check == 'quality'
         env:
