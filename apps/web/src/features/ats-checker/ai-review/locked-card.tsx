@@ -24,7 +24,12 @@ export function LockedAiCard() {
 				</Trans>
 			</p>
 
-			<Button size="sm" variant="outline" nativeButton={false} render={<Link to="/auth/login" />}>
+			<Button
+				size="sm"
+				variant="outline"
+				nativeButton={false}
+				render={<Link to="/auth/login" search={{ callbackURL: "/ats-checker" }} />}
+			>
 				<Trans>Sign in</Trans>
 				<ArrowRightIcon />
 			</Button>
