@@ -37,7 +37,7 @@ type AiReviewCardProps = {
  */
 export function AiReviewCard({ report, fullText, jobDescription }: AiReviewCardProps) {
 	const { i18n } = useLingui();
-	const { usableProviders, hasUsableProvider, isLoading } = useHasUsableAiProvider();
+	const { usableProviders, hasUsableProvider, isLoading, unavailableMessage } = useHasUsableAiProvider();
 	const [providerOverride, setProviderOverride] = useState<string | null | undefined>(undefined);
 	const [review, setReview] = useState<AtsAiReview | null>(null);
 
@@ -52,7 +52,6 @@ export function AiReviewCard({ report, fullText, jobDescription }: AiReviewCardP
 				description: getLocalizedErrorMessage(error, t`Failed to review this resume.`, {
 					AI_PROVIDER_UNREACHABLE: t`Your AI provider could not be reached. Check its settings and try again.`,
 					AI_RESPONSE_INVALID: t`The provider returned a review that could not be read. Try again.`,
-					AI_ENCRYPTION_UNAVAILABLE: t`AI providers are unavailable until ENCRYPTION_SECRET is configured.`,
 				}),
 			});
 		},
@@ -60,7 +59,7 @@ export function AiReviewCard({ report, fullText, jobDescription }: AiReviewCardP
 
 	if (isLoading) return null;
 
-	if (!hasUsableProvider) return <NoProviderState />;
+	if (unavailableMessage || !hasUsableProvider) return <NoProviderState message={unavailableMessage} />;
 
 	const trimmedText = fullText.slice(0, MAX_EXTRACTED_TEXT_CHARS).trim();
 
@@ -143,16 +142,18 @@ export function AiReviewCard({ report, fullText, jobDescription }: AiReviewCardP
 	);
 }
 
-function NoProviderState() {
+function NoProviderState({ message }: { message?: string | undefined }) {
 	return (
 		<Alert>
 			<InfoIcon />
 			<AlertDescription className="space-y-3">
 				<p>
-					<Trans>
-						Connect your own AI provider to get a review of the writing. The checks above need no provider and no
-						account.
-					</Trans>
+					{message ?? (
+						<Trans>
+							Connect your own AI provider to get a review of the writing. The checks above need no provider and no
+							account.
+						</Trans>
+					)}
 				</p>
 
 				<Button

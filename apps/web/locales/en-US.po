@@ -575,10 +575,6 @@ msgstr "AI"
 msgid "AI agent setup is unavailable right now. Please try again in a moment."
 msgstr "AI agent setup is unavailable right now. Please try again in a moment."
 
-#: src/routes/agent/-components/new-thread-setup.tsx
-msgid "AI agent setup is unavailable until REDIS_URL and ENCRYPTION_SECRET are configured."
-msgstr "AI agent setup is unavailable until REDIS_URL and ENCRYPTION_SECRET are configured."
-
 #: src/routes/builder/$resumeId/-components/ai-assistant.tsx
 msgid "AI assistant"
 msgstr "AI assistant"
@@ -588,28 +584,12 @@ msgid "AI provider"
 msgstr "AI provider"
 
 #: src/features/settings/integrations/components/ai-section.tsx
-msgid "AI provider management is unavailable until REDIS_URL and ENCRYPTION_SECRET are configured."
-msgstr "AI provider management is unavailable until REDIS_URL and ENCRYPTION_SECRET are configured."
-
-#: src/features/settings/integrations/components/ai-section.tsx
 msgid "AI provider management is unavailable. Please try again."
 msgstr "AI provider management is unavailable. Please try again."
 
 #: src/features/settings/integrations/components/ai-section.tsx
 msgid "AI Providers"
 msgstr "AI Providers"
-
-#: src/libs/error-message.ts
-msgid "AI providers are unavailable because ENCRYPTION_SECRET is not configured."
-msgstr "AI providers are unavailable because ENCRYPTION_SECRET is not configured."
-
-#: src/features/ats-checker/ai-review/ai-review-card.tsx
-msgid "AI providers are unavailable until ENCRYPTION_SECRET is configured."
-msgstr "AI providers are unavailable until ENCRYPTION_SECRET is configured."
-
-#: src/features/settings/integrations/components/ai-section.tsx
-msgid "AI providers require REDIS_URL and ENCRYPTION_SECRET to be configured."
-msgstr "AI providers require REDIS_URL and ENCRYPTION_SECRET to be configured."
 
 #: src/features/homepage/feature-explorer.tsx
 msgid "AI, when you want it"
@@ -6425,10 +6405,6 @@ msgid "The agent needs your input."
 msgstr "The agent needs your input."
 
 #: src/libs/error-message.ts
-msgid "The AI agent workspace is unavailable because REDIS_URL or ENCRYPTION_SECRET is not configured."
-msgstr "The AI agent workspace is unavailable because REDIS_URL or ENCRYPTION_SECRET is not configured."
-
-#: src/libs/error-message.ts
 msgid "The AI response could not be parsed."
 msgstr "The AI response could not be parsed."
 
@@ -8006,54 +7982,41 @@ msgstr "Zoom out"
 msgid "Zulu"
 msgstr "Zulu"
 
-
 msgid "Organize skill groups"
 msgstr "Organize skill groups"
-
 
 msgid "Select a category and its skills, then choose the category heading. Only plain visible entries can be merged; entries with ratings or existing keywords remain unchanged."
 msgstr "Select a category and its skills, then choose the category heading. Only plain visible entries can be merged; entries with ratings or existing keywords remain unchanged."
 
-
 msgid "Entries to merge"
 msgstr "Entries to merge"
-
 
 msgid "Category heading"
 msgstr "Category heading"
 
-
 msgid "Choose a selected entry"
 msgstr "Choose a selected entry"
-
 
 msgid "Merge into group"
 msgstr "Merge into group"
 
-
 msgid "Undo last grouping"
 msgstr "Undo last grouping"
-
 
 msgid "Skills changed after grouping. Undo is disabled to protect newer edits."
 msgstr "Skills changed after grouping. Undo is disabled to protect newer edits."
 
-
 msgid "Skills changed. Review the current entries and try again."
 msgstr "Skills changed. Review the current entries and try again."
-
 
 msgid "Add a skill group"
 msgstr "Add a skill group"
 
-
 msgid "Category name"
 msgstr "Category name"
 
-
 msgid "Proficiency and rating (optional)"
 msgstr "Proficiency and rating (optional)"
-
 
 msgid "Specific skills"
 msgstr "Specific skills"
@@ -8335,7 +8298,6 @@ msgstr "Leave anyway"
 #: src/features/temporary-input/use-temporary-input-guard.ts
 msgid "Reset this analysis"
 msgstr "Reset this analysis"
-
 
 #. js-lingui-explicit-id
 msgid "guest.disclosure"
@@ -8858,3 +8820,24 @@ msgstr "Back to home"
 #. js-lingui-explicit-id
 msgid "auth.placeholder.email"
 msgstr "john.doe@example.com"
+
+msgid "AI availability could not be checked. Please retry."
+msgstr "AI availability could not be checked. Please retry."
+
+msgid "Today's free AI allowance is used up."
+msgstr "Today's free AI allowance is used up."
+
+msgid "The free AI allowance is temporarily unavailable."
+msgstr "The free AI allowance is temporarily unavailable."
+
+msgid "The AI assistant service is unavailable. Please try again later."
+msgstr "The AI assistant service is unavailable. Please try again later."
+
+msgid "Set up a personal AI provider"
+msgstr "Set up a personal AI provider"
+
+msgid "Checking AI availability…"
+msgstr "Checking AI availability…"
+
+msgid "Secure storage for personal AI keys is unavailable. Please contact the site administrator."
+msgstr "Secure storage for personal AI keys is unavailable. Please contact the site administrator."

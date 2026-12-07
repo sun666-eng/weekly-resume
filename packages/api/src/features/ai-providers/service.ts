@@ -9,6 +9,7 @@ import {
 	assertCredentialEncryptionConfigured,
 	decryptCredential,
 	encryptCredential,
+	isAgentEnvironmentConfigured,
 	isCredentialEncryptionConfigured,
 	redactEncryptedCredential,
 } from "../ai/credentials";
@@ -144,7 +145,9 @@ function assertPersonalProvider(id: string) {
 }
 
 export const aiProvidersService = {
-	list: async (input: { userId: string; trustedClient?: string | undefined }) => {
+	list: async (input: { userId: string; trustedClient?: string | undefined; forAgent?: boolean }) => {
+		if (input.forAgent && !isAgentEnvironmentConfigured())
+			throw new ORPCError("AGENT_ENVIRONMENT_UNAVAILABLE", { status: 412 });
 		const config = getSystemAiConfig();
 		const builtIn: AiProviderResponse[] = [];
 		if (config) {
@@ -154,8 +157,10 @@ export const aiProvidersService = {
 			if (quota) descriptor.quota = quota;
 			builtIn.push(descriptor);
 		}
-		if (config && !isCredentialEncryptionConfigured()) return builtIn;
-		assertCredentialEncryptionConfigured();
+		if (!isCredentialEncryptionConfigured()) {
+			if (config) return builtIn;
+			throw new ORPCError("AGENT_ENVIRONMENT_UNAVAILABLE", { status: 412 });
+		}
 
 		const providers = await db
 			.select()

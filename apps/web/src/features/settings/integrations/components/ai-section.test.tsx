@@ -44,7 +44,7 @@ const queryClient = vi.hoisted(() => ({
 	setQueryData: vi.fn(),
 }));
 
-const providers = vi.hoisted(() => ({ data: [] as MockProvider[] }));
+const providers = vi.hoisted(() => ({ data: [] as MockProvider[], agentError: null as Error | null }));
 
 const mutations = vi.hoisted(() => ({
 	create: vi.fn(),
@@ -61,7 +61,11 @@ const mutationOptions = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-query", () => ({
-	useQuery: () => ({ data: providers.data, isLoading: false, error: null }),
+	useQuery: (options: { forAgent?: boolean }) => ({
+		data: providers.data,
+		isLoading: false,
+		error: options.forAgent ? providers.agentError : null,
+	}),
 	useQueryClient: () => queryClient,
 	useMutation: (options: MutationOptions) => ({
 		isPending: false,
@@ -79,7 +83,10 @@ vi.mock("@/libs/orpc/client", () => ({
 	orpc: {
 		aiProviders: {
 			list: {
-				queryOptions: () => ({ queryKey: ["aiProviders", "list"] }),
+				queryOptions: (options?: { input?: { forAgent?: boolean } }) => ({
+					queryKey: ["aiProviders", "list"],
+					forAgent: options?.input?.forAgent,
+				}),
 				queryKey: () => ["aiProviders", "list"],
 			},
 			create: { mutationOptions: mutationOptions.create },
@@ -146,6 +153,15 @@ describe("AISettingsSection", () => {
 		mutations.update.mockReset();
 		mutations.delete.mockReset();
 		providers.data = [];
+		providers.agentError = null;
+	});
+	it("keeps personal provider management available when the agent service cannot run", () => {
+		providers.data = [provider({ enabled: true, testStatus: "success" })];
+		providers.agentError = new Error("Unavailable");
+		renderSection();
+		expect(screen.getByText("AI availability could not be checked. Please retry.")).toBeVisible();
+		expect(screen.queryByText("Agent ready")).toBeNull();
+		expect(screen.getByRole("heading", { name: "OpenAI" })).toBeVisible();
 	});
 
 	it("shows the system allowance read-only alongside the personal provider form", () => {

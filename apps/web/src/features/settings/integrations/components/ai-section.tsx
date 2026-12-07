@@ -476,10 +476,7 @@ function CreateProviderForm() {
 		} catch (error) {
 			setResult({
 				ok: false,
-				message: getLocalizedErrorMessage(error, t`Failed to save AI provider.`, {
-					// The AI provider routes share the agent middleware's environment gate.
-					AGENT_ENVIRONMENT_UNAVAILABLE: t`AI providers require REDIS_URL and ENCRYPTION_SECRET to be configured.`,
-				}),
+				message: getLocalizedErrorMessage(error, t`Failed to save AI provider.`),
 			});
 		} finally {
 			void invalidate();
@@ -620,7 +617,8 @@ function CreateProviderForm() {
 
 export function AISettingsSection() {
 	const { data: providers, isLoading, error } = useQuery({ ...orpc.aiProviders.list.queryOptions(), staleTime: 0 });
-	const { hasUsableProvider } = useHasUsableAiProvider();
+	const agent = useHasUsableAiProvider(true, true);
+	const hasUsableProvider = agent.hasUsableProvider && !agent.error;
 	const isConfigError = isAiProviderConfigError(error);
 
 	return (
@@ -642,7 +640,9 @@ export function AISettingsSection() {
 						<XCircleIcon className="text-rose-600" />
 					)}
 					<span className={cn(hasUsableProvider ? "text-emerald-700" : "text-muted-foreground")}>
-						{hasUsableProvider ? <Trans>Agent ready</Trans> : <Trans>No tested provider</Trans>}
+						{agent.isLoading
+							? t`Checking AI availability…`
+							: (agent.unavailableMessage ?? (hasUsableProvider ? t`Agent ready` : t`No tested provider`))}
 					</span>
 				</p>
 			</div>
@@ -657,7 +657,7 @@ export function AISettingsSection() {
 					)}
 				>
 					{isConfigError ? (
-						<Trans>AI provider management is unavailable until REDIS_URL and ENCRYPTION_SECRET are configured.</Trans>
+						<Trans>Secure storage for personal AI keys is unavailable. Please contact the site administrator.</Trans>
 					) : (
 						<Trans>AI provider management is unavailable. Please try again.</Trans>
 					)}

@@ -6,7 +6,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useIsClient } from "usehooks-ts";
 import { Badge } from "@reactive-resume/ui/components/badge";
-import { Button } from "@reactive-resume/ui/components/button";
+import { Button, buttonVariants } from "@reactive-resume/ui/components/button";
 import { Label } from "@reactive-resume/ui/components/label";
 import { Spinner } from "@reactive-resume/ui/components/spinner";
 import { toast } from "@reactive-resume/ui/components/toast";
@@ -20,18 +20,16 @@ type NewThreadSetupProps = {
 	resumeId?: string;
 };
 
-function isAgentConfigError(error: unknown) {
-	if (!error || typeof error !== "object") return false;
-	const message = (error as { message?: unknown }).message;
-	const status = (error as { status?: unknown; code?: unknown }).status ?? (error as { code?: unknown }).code;
-	if (status === "PRECONDITION_FAILED" || status === 412) return true;
-	return typeof message === "string" && /REDIS_URL|ENCRYPTION_SECRET/.test(message);
-}
-
 export function NewThreadSetup({ resumeId }: NewThreadSetupProps) {
 	const isClient = useIsClient();
 	const navigate = useNavigate();
-	const { usableProviders, isLoading: isLoadingProviders, error: providersError } = useHasUsableAiProvider();
+	const {
+		usableProviders,
+		isLoading: isLoadingProviders,
+		error: providersError,
+		unavailableMessage,
+		quotaExhausted,
+	} = useHasUsableAiProvider(true, true);
 	const { data: resumes, isLoading: isLoadingResumes } = useQuery(
 		orpc.resume.list.queryOptions({ input: { sort: "lastUpdatedAt", tags: [] } }),
 	);
@@ -40,7 +38,7 @@ export function NewThreadSetup({ resumeId }: NewThreadSetupProps) {
 	const [aiProviderIdOverride, setAiProviderIdOverride] = useState<string | null | undefined>(undefined);
 	const [sourceResumeIdOverride, setSourceResumeIdOverride] = useState<string | null | undefined>(undefined);
 	const aiProviderId = aiProviderIdOverride ?? usableProviders[0]?.id ?? null;
-	const sourceResumeId = sourceResumeIdOverride ?? resumeId ?? null;
+	const sourceResumeId = sourceResumeIdOverride === undefined ? (resumeId ?? null) : sourceResumeIdOverride;
 
 	const resumeOptions = [
 		{ value: "__scratch__", label: t`Create from scratch` },
@@ -52,7 +50,7 @@ export function NewThreadSetup({ resumeId }: NewThreadSetupProps) {
 	];
 
 	const selectedResumeValue = sourceResumeId ?? "__scratch__";
-	const canCreate = !!aiProviderId && usableProviders.length > 0;
+	const canCreate = usableProviders.some((provider) => provider.id === aiProviderId);
 
 	if (!isClient) return null;
 
@@ -74,11 +72,7 @@ export function NewThreadSetup({ resumeId }: NewThreadSetupProps) {
 
 			{providersError ? (
 				<div className="rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-950 text-sm dark:bg-amber-950/20 dark:text-amber-200">
-					{isAgentConfigError(providersError) ? (
-						<Trans>AI agent setup is unavailable until REDIS_URL and ENCRYPTION_SECRET are configured.</Trans>
-					) : (
-						<Trans>AI agent setup is unavailable right now. Please try again in a moment.</Trans>
-					)}
+					{unavailableMessage ?? <Trans>AI agent setup is unavailable right now. Please try again in a moment.</Trans>}
 				</div>
 			) : null}
 
@@ -101,7 +95,14 @@ export function NewThreadSetup({ resumeId }: NewThreadSetupProps) {
 								isLoading={isLoadingProviders}
 								onValueChange={setAiProviderIdOverride}
 							/>
-							{usableProviders.length === 0 && !isLoadingProviders ? (
+							{unavailableMessage && !providersError && <p role="status">{unavailableMessage}</p>}
+							{quotaExhausted && (
+								<Link
+									to="/dashboard/settings/integrations"
+									className={buttonVariants({ size: "sm", variant: "outline" })}
+								>{t`Set up a personal AI provider`}</Link>
+							)}
+							{!unavailableMessage && usableProviders.length === 0 && !isLoadingProviders ? (
 								<div className="flex flex-col gap-3 rounded-md border border-dashed p-3 text-sm lg:flex-row lg:items-center lg:justify-between">
 									<span className="text-muted-foreground">
 										<Trans>Set up an AI provider first.</Trans>
@@ -168,7 +169,7 @@ export function NewThreadSetup({ resumeId }: NewThreadSetupProps) {
 										toast.add({
 											type: "error",
 											description: getLocalizedErrorMessage(error, t`Failed to start agent thread.`, {
-												AGENT_ENVIRONMENT_UNAVAILABLE: t`AI agent setup is unavailable until REDIS_URL and ENCRYPTION_SECRET are configured.`,
+												AGENT_ENVIRONMENT_UNAVAILABLE: t`The AI assistant service is unavailable. Please try again later.`,
 												AI_PROVIDER_UNAVAILABLE: t`Set up an AI provider before starting a thread.`,
 											}),
 										}),
