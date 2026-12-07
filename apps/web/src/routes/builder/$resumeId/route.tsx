@@ -1,3 +1,4 @@
+import type { GuestPanel } from "@reactive-resume/resume/guest-draft";
 import type { RecoverableDraft } from "@/features/resume/builder/draft";
 import type { BuilderLayout } from "./-store/sidebar";
 import { t } from "@lingui/core/macro";
@@ -5,8 +6,10 @@ import { Trans } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { isEqual } from "es-toolkit";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMediaQuery } from "usehooks-ts";
+import z from "zod";
+import { isGuestOperationActive, isGuestPanel } from "@reactive-resume/resume/guest-draft";
 import { Button } from "@reactive-resume/ui/components/button";
 import {
 	applyRecoveredDraft,
@@ -18,14 +21,18 @@ import {
 	useResumeStore,
 } from "@/features/resume/builder/draft";
 import { loadRecoverableDrafts } from "@/features/resume/builder/draft-recovery";
+import { consumeGuestContinuation, readGuestOperation } from "@/features/resume/guest/storage";
+import { authClient } from "@/libs/auth/client";
 import { orpc } from "@/libs/orpc/client";
 import { createNoindexFollowMeta } from "@/libs/seo";
 import { DesktopBuilderShell } from "./-components/desktop-builder-shell";
 import { MobileBuilderShell } from "./-components/mobile-builder-shell";
+import { BuilderPanelContext } from "./-components/panel-context";
 import { getBuilderLayout } from "./-store/sidebar";
 
 export const Route = createFileRoute("/builder/$resumeId")({
 	component: RouteComponent,
+	validateSearch: z.object({ operation: z.uuid().optional().catch(undefined) }),
 	beforeLoad: ({ context, location }) => {
 		if (!context.session) throw redirect({ to: "/auth/login", search: { callbackURL: location.href }, replace: true });
 		return { session: context.session };
@@ -55,10 +62,12 @@ function RouteComponent() {
 	const mergeResumeMetadata = useResumeStore((state) => state.mergeResumeMetadata);
 	const isReady = useResumeStore((state) => state.isReady);
 	const initializedResumeId = useResumeStore((state) => state.resumeId);
-	const isInitialized = isReady && initializedResumeId === resumeId;
+	const isLocal = useResumeStore((state) => state.resume?.persistence === "local");
+	const isInitialized = isReady && initializedResumeId === resumeId && !isLocal;
 
 	// Recovery drafts are scoped to this signed-in user; unbinding happens with the runtime cleanup.
 	const [recoveries, setRecoveries] = useState<RecoverableDraft[]>([]);
+	const [checkedKey, setCheckedKey] = useState("");
 	const [recovering, setRecovering] = useState(false);
 	const checkedRecovery = useRef<string | null>(null);
 	const saveConflict = useResumeStore((state) => state.saveConflict);
@@ -101,6 +110,7 @@ function RouteComponent() {
 		const key = `${userId}:${resumeId}`;
 		if (checkedRecovery.current === key) return;
 		checkedRecovery.current = key;
+		setCheckedKey(key);
 		setRecoveries(
 			loadRecoverableDrafts(userId, resumeId).filter((draft) => {
 				if (!isEqual(draft.data, resume.data)) return true;
@@ -110,7 +120,7 @@ function RouteComponent() {
 		);
 	}, [isInitialized, resumeId, resume.data, userId]);
 
-	if (!isInitialized) return null;
+	if (!isInitialized || checkedKey !== `${userId}:${resumeId}`) return null;
 
 	if (saveConflict) {
 		return (
@@ -188,13 +198,65 @@ function RouteComponent() {
 		);
 	}
 
-	return <BuilderLayoutShell initialLayout={initialLayout} />;
+	return <BuilderLayoutShell key={`${userId}:${resumeId}`} initialLayout={initialLayout} />;
 }
 
 function BuilderLayoutShell({ initialLayout }: { initialLayout: BuilderLayout }) {
 	// Single breakpoint (below `md`) switches between the desktop resizable panels and the mobile tabbed shell.
-	const isMobile = useMediaQuery("(max-width: 767px)", { initializeWithValue: false });
+	const isMobile = useMediaQuery("(max-width: 767px)");
 
-	if (isMobile) return <MobileBuilderShell />;
-	return <DesktopBuilderShell initialLayout={initialLayout} />;
+	const { operation } = Route.useSearch();
+	const { resumeId } = Route.useParams();
+	const { session } = Route.useRouteContext();
+	const navigate = Route.useNavigate();
+	const [panel, setPanel] = useState<GuestPanel | null>(null);
+	const panelContext = useMemo(() => ({ panel, setPanel }), [panel]);
+	const continuation = useRef<{ key: string; subscribed: boolean; result: Promise<GuestPanel | null> } | null>(null);
+	useEffect(() => {
+		if (!operation) {
+			continuation.current = null;
+			return;
+		}
+		const accountId = session.user.id;
+		const key = `${accountId}:${resumeId}:${operation}`;
+		if (continuation.current?.key !== key) {
+			const result = (async () => {
+				const op = await readGuestOperation(operation);
+				if (
+					!op ||
+					!isGuestPanel(op.action) ||
+					!isGuestOperationActive(op) ||
+					op.resumeId !== resumeId ||
+					op.accountId !== accountId ||
+					op.state !== "claimed"
+				)
+					return null;
+				const live = await authClient.getSession();
+				if (live.data?.user.id !== accountId || continuation.current?.key !== key || !continuation.current.subscribed)
+					return null;
+				return (await consumeGuestContinuation(op.id, accountId)) ? op.action : null;
+			})().catch(() => null);
+			continuation.current = { key, subscribed: true, result };
+		}
+		const pending = continuation.current;
+		pending.subscribed = true;
+		let active = true;
+		void pending.result
+			.then(async (action) => {
+				if (!active) return;
+				if (action) setPanel(action);
+				await navigate({ search: {}, replace: true, resetScroll: false });
+			})
+			.catch(() => undefined);
+		return () => {
+			active = false;
+			pending.subscribed = false;
+		};
+	}, [operation, resumeId, session.user.id, navigate]);
+
+	return (
+		<BuilderPanelContext.Provider value={panelContext}>
+			{isMobile ? <MobileBuilderShell /> : <DesktopBuilderShell initialLayout={initialLayout} />}
+		</BuilderPanelContext.Provider>
+	);
 }

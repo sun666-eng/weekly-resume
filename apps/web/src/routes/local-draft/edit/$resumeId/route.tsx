@@ -9,5 +9,5 @@ export const Route = createFileRoute("/local-draft/edit/$resumeId")({
 function Component() {
 	const { resumeId } = Route.useParams();
 	const { operation } = Route.useSearch();
-	return <GuestEditor resumeId={resumeId} operationId={operation} />;
+	return <GuestEditor key={resumeId} resumeId={resumeId} operationId={operation} />;
 }

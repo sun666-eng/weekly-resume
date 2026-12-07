@@ -40,6 +40,7 @@ type ExportableResume = {
 
 type UseResumeExportOptions = {
 	publicResumePdf?: PublicResumePdfOptions;
+	propagateErrors?: boolean;
 };
 
 const getExportName = (resume: ExportableResume) => resume.name || resume.data.basics.name || resume.slug;
@@ -67,8 +68,7 @@ function downloadExport(blob: Blob, filename: string) {
 export function useResumeExport(resume: ExportableResume | undefined, exportOptions: UseResumeExportOptions = {}) {
 	const guest = useGuestEditor();
 	const [isExporting, setIsExporting] = useState(false);
-	const hasCoverLetter =
-		!guest && resume?.persistence !== "local" && resume ? resumeHasCoverLetter(resume.data) : false;
+	const hasCoverLetter = !!resume && resumeHasCoverLetter(resume.data);
 
 	const onDownloadJSON = useCallback(() => {
 		if (guest) {
@@ -83,7 +83,7 @@ export function useResumeExport(resume: ExportableResume | undefined, exportOpti
 	const onDownloadMarkdown = useCallback(
 		async (target: ResumeExportTarget = "resume") => {
 			if (guest) {
-				await guest.requestAction("markdown");
+				await guest.requestAction("markdown", { target });
 				return;
 			}
 			if (!resume || resume.persistence === "local") return;
@@ -99,7 +99,7 @@ export function useResumeExport(resume: ExportableResume | undefined, exportOpti
 	const onDownloadDOCX = useCallback(
 		async (target: ResumeExportTarget = "resume") => {
 			if (guest) {
-				await guest.requestAction("docx");
+				await guest.requestAction("docx", { target });
 				return;
 			}
 			if (!resume || resume.persistence === "local") return;
@@ -112,15 +112,16 @@ export function useResumeExport(resume: ExportableResume | undefined, exportOpti
 				downloadExport(blob, generateFilename(getTargetExportName(resume, target), "docx"));
 			} catch {
 				toast.add({ type: "error", description: t`Could not generate the DOCX. Please try again.` });
+				if (exportOptions.propagateErrors) throw new Error("EXPORT_FAILED");
 			}
 		},
-		[resume, guest],
+		[resume, guest, exportOptions.propagateErrors],
 	);
 
 	const onDownloadPDF = useCallback(
 		async (target: ResumeExportTarget = "resume", downloadOptions?: DownloadPdfOptions) => {
 			if (guest) {
-				await guest.requestAction("pdf");
+				await guest.requestAction("pdf", { target, ...downloadOptions });
 				return;
 			}
 			if (!resume || resume.persistence === "local") return;
@@ -150,12 +151,13 @@ export function useResumeExport(resume: ExportableResume | undefined, exportOpti
 				}
 			} catch {
 				toast.add({ type: "error", description: t`Could not generate the PDF. Please try again.` });
+				if (exportOptions.propagateErrors) throw new Error("EXPORT_FAILED");
 			} finally {
 				setIsExporting(false);
 				toast.close(toastId);
 			}
 		},
-		[exportOptions.publicResumePdf, resume, guest],
+		[exportOptions.publicResumePdf, exportOptions.propagateErrors, resume, guest],
 	);
 
 	const onPrint = useCallback(async () => {
@@ -194,11 +196,12 @@ export function useResumeExport(resume: ExportableResume | undefined, exportOpti
 				type: "error",
 				description: t`Could not prepare your resume for printing. Please try again.`,
 			});
+			if (exportOptions.propagateErrors) throw new Error("PRINT_FAILED");
 		} finally {
 			setIsExporting(false);
 			toast.close(toastId);
 		}
-	}, [exportOptions.publicResumePdf, resume, guest]);
+	}, [exportOptions.publicResumePdf, exportOptions.propagateErrors, resume, guest]);
 
 	return { onDownloadJSON, onDownloadMarkdown, onDownloadDOCX, onDownloadPDF, onPrint, isExporting, hasCoverLetter };
 }

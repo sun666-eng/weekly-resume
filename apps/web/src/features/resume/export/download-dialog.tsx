@@ -1,5 +1,6 @@
 import type { ResumeExportTarget } from "@reactive-resume/resume/export-sections";
 import type { ReactElement, ReactNode } from "react";
+import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import {
 	CircleNotchIcon,
@@ -100,7 +101,7 @@ export function ResumeDownloadDialog({ resume, trigger }: ResumeDownloadDialogPr
 					</DialogTitle>
 					<DialogDescription>
 						{guest ? (
-							"登录后将当前草稿及照片保存为你的私人简历，并继续下载。"
+							<Trans>Confirm the account where you want to save this draft before downloading.</Trans>
 						) : (
 							<Trans>Pick a format for your resume or cover letter.</Trans>
 						)}
@@ -160,7 +161,7 @@ export function ResumeDownloadDialog({ resume, trigger }: ResumeDownloadDialogPr
 						action={
 							<Button
 								size="sm"
-								aria-label="Download PDF"
+								aria-label={t`Download PDF`}
 								disabled={isExporting}
 								onClick={() => run(() => onDownloadPDF(activeScope, { includeCoverLetterHeader }))}
 							>
@@ -178,7 +179,7 @@ export function ResumeDownloadDialog({ resume, trigger }: ResumeDownloadDialogPr
 							<Button
 								size="sm"
 								variant="outline"
-								aria-label="Download DOCX"
+								aria-label={t`Download DOCX`}
 								disabled={isExporting}
 								onClick={() => run(() => onDownloadDOCX(activeScope))}
 							>
@@ -196,7 +197,7 @@ export function ResumeDownloadDialog({ resume, trigger }: ResumeDownloadDialogPr
 							<Button
 								size="sm"
 								variant="outline"
-								aria-label="Download Markdown"
+								aria-label={t`Download Markdown`}
 								disabled={isExporting}
 								onClick={() => run(() => onDownloadMarkdown(activeScope))}
 							>
@@ -213,14 +214,17 @@ export function ResumeDownloadDialog({ resume, trigger }: ResumeDownloadDialogPr
 						description={
 							<>
 								<Trans>Full resume data for backup or import.</Trans>{" "}
-								可能包含隐藏内容和私人备注；照片地址不等于完整本机备份。
+								<Trans>
+									The JSON can contain hidden sections and private notes. Use a local backup to include the photo
+									itself.
+								</Trans>
 							</>
 						}
 						action={
 							<Button
 								size="sm"
 								variant="outline"
-								aria-label="Download JSON"
+								aria-label={t`Download JSON`}
 								disabled={jsonDisabled}
 								onClick={() => run(onDownloadJSON)}
 							>

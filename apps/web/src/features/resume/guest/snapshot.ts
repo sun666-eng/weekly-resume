@@ -112,8 +112,9 @@ export async function captureGuestSnapshot(name: string, input: ResumeData) {
 export const restoreLocalBackup = (text: string) => restoreGuestSnapshot(JSON.parse(text));
 
 /** Recovery backups deliberately exclude runtime/auth/operation state. */
-export async function downloadLocalBackup(name: string, data: ResumeData) {
+export async function downloadLocalBackup(name: string, data: ResumeData, acceptTextOnly?: () => Promise<boolean>) {
 	const snapshot = await captureGuestSnapshot(name, data);
+	if (data.picture.url && !snapshot.photo && !(await acceptTextOnly?.())) throw new Error("PHOTO_BYTES_UNAVAILABLE");
 	const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot)], { type: "application/json" }));
 	const anchor = document.createElement("a");
 	anchor.href = url;

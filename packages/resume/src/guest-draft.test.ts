@@ -4,6 +4,7 @@ import {
 	canonicalJson,
 	fingerprintGuestSnapshot,
 	GUEST_OPERATION_TTL,
+	GUEST_PHOTO_LIMIT,
 	guestOperationSchema,
 	guestSnapshotSchema,
 	isGuestOperationActive,
@@ -37,6 +38,14 @@ describe("portable guest snapshots", () => {
 		expect(guestSnapshotSchema.safeParse({ ...snapshot, version: 2 }).success).toBe(false);
 		snapshot.data.picture.url = "blob:expired";
 		expect(guestSnapshotSchema.safeParse(snapshot).success).toBe(false);
+	});
+	it("accepts exactly the photo byte limit and rejects one extra byte even at the same encoded length", () => {
+		const snapshot = sample();
+		const prefix = "A".repeat(Math.ceil(GUEST_PHOTO_LIMIT / 3) * 4 - 2);
+		snapshot.photo = { mime: "image/png", base64: `${prefix}==` };
+		expect(guestSnapshotSchema.safeParse(snapshot).success).toBe(true);
+		snapshot.photo.base64 = `${prefix}A=`;
+		expect(() => restoreGuestSnapshot(snapshot)).toThrow();
 	});
 	it("ignores object key order but preserves semantic array order", async () => {
 		const snapshot = sample();
@@ -75,6 +84,11 @@ describe("bounded operation lifetime", () => {
 			state: "auth",
 		});
 		expect(isGuestOperationActive(op, 1001)).toBe(true);
+		expect(op.exportOptions).toBeUndefined();
+		for (const action of ["ai", "sharing", "ats", "statistics"])
+			expect(guestOperationSchema.parse({ ...op, action }).action).toBe(action);
+		const options = { target: "cover-letter", includeCoverLetterHeader: true };
+		expect(guestOperationSchema.parse({ ...op, exportOptions: options }).exportOptions).toEqual(options);
 		expect(isGuestOperationActive(op, 1000 + GUEST_OPERATION_TTL)).toBe(false);
 		expect(isGuestOperationActive({ ...op, state: "cancelled" }, 1001)).toBe(false);
 		expect(isGuestOperationActive(op, 999)).toBe(false);

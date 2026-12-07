@@ -54,7 +54,7 @@ type ResumeStoreState = {
 type ResumeStoreActions = {
 	initialize: (resume: Resume | null) => void;
 	reset: () => void;
-	replaceResumeDraft: (resume: Resume) => void;
+	replaceResumeDraft: (resume: Resume, recordUndo?: boolean) => void;
 	replaceResumeFromServer: (resume: Resume) => void;
 	updateResumeData: (
 		fn: (draft: WritableDraft<ResumeData>) => void,
@@ -644,16 +644,21 @@ export const useResumeStore = create<ResumeStore>()(
 			});
 		},
 
-		replaceResumeDraft: (resume) => {
+		replaceResumeDraft: (resume, recordUndo = false) => {
+			const current = get().resume;
+			const undoStack =
+				recordUndo && current?.id === resume.id
+					? [...get().undoStack.slice(1 - MAX_HISTORY_ENTRIES), cloneResumeData(current.data)]
+					: [];
 			resetHistoryRuntime(true);
 
 			set((state) => {
 				state.resume = resume;
 				state.resumeId = resume.id;
 				state.isReady = true;
-				state.undoStack = [];
+				state.undoStack = undoStack;
 				state.redoStack = [];
-				state.canUndo = false;
+				state.canUndo = undoStack.length > 0;
 				state.canRedo = false;
 			});
 		},

@@ -19,6 +19,7 @@ import { Spinner } from "@reactive-resume/ui/components/spinner";
 import { useHasUsableAiProvider } from "@/features/settings/integrations/hooks/use-has-usable-ai-provider";
 import { getLocalizedErrorMessage } from "@/libs/error-message";
 import { orpc } from "@/libs/orpc/client";
+import { useBuilderPanel } from "./panel-context";
 
 const AgentChat = lazy(() =>
 	import("@/routes/agent/-components/agent-chat").then((module) => ({ default: module.AgentChat })),
@@ -205,7 +206,10 @@ function AiAssistantPanel({ resumeId, onClose }: BuilderAiAssistantProps & { onC
 }
 
 export function BuilderAiAssistant({ resumeId }: BuilderAiAssistantProps) {
-	const [open, setOpen] = useState(false);
+	const panel = useBuilderPanel();
+	const [localOpen, setLocalOpen] = useState(false);
+	const open = panel ? panel.panel === "ai" : localOpen;
+	const setOpen = (next: boolean) => (panel ? panel.setPanel(next ? "ai" : null) : setLocalOpen(next));
 
 	return (
 		<Sheet open={open} onOpenChange={setOpen}>

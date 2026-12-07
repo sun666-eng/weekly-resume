@@ -52,9 +52,8 @@ describe("local formal export gate", () => {
 			status: "local",
 			requestAction,
 			backup: vi.fn(),
-			replaceData: vi.fn(),
+			prepareReplacement: vi.fn(),
 			clear: vi.fn(),
-			showHelp: vi.fn(),
 			photoBusy: vi.fn(),
 		};
 		const { result } = renderHook(

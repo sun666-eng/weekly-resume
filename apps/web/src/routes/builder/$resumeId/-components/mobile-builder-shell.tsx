@@ -10,6 +10,7 @@ import { usePreviewPausedStore } from "@/features/resume/builder/draft";
 import { BuilderSidebarLeft } from "../-sidebar/left";
 import { BuilderSidebarRight } from "../-sidebar/right";
 import { BuilderHeader } from "./header";
+import { useBuilderPanel } from "./panel-context";
 
 type MobileBuilderTab = "edit" | "preview" | "design";
 
@@ -70,6 +71,10 @@ function MobileBuilderTabBar({ activeTab, onTabChange }: MobileBuilderTabBarProp
 export function MobileBuilderShell() {
 	// Local state is enough — mobile view mode is shell-scoped and doesn't need to persist.
 	const [tab, setTab] = useState<MobileBuilderTab>("edit");
+	const panel = useBuilderPanel()?.panel;
+	useEffect(() => {
+		if (panel && panel !== "ai") setTab("design");
+	}, [panel]);
 	const setPreviewPaused = usePreviewPausedStore((state) => state.setPaused);
 
 	// The preview stays mounted under the Edit/Design overlay; pause its render while it's covered.

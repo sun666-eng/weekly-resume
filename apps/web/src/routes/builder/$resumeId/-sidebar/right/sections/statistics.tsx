@@ -16,7 +16,7 @@ const WINDOW = 30;
 
 export function StatisticsSectionBuilder() {
 	const params = useParams({ from: "/builder/$resumeId" });
-	const { data: statistics } = useQuery(
+	const { data: statistics, isError } = useQuery(
 		orpc.resume.statistics.getById.queryOptions({ input: { id: params.resumeId } }),
 	);
 	const { data: daily } = useQuery(
@@ -26,7 +26,14 @@ export function StatisticsSectionBuilder() {
 		}),
 	);
 
-	if (!statistics) return null;
+	if (!statistics)
+		return (
+			<SectionBase type="statistics">
+				<p role="status" className="text-muted-foreground text-sm">
+					{isError ? t`Statistics could not be loaded.` : t`Loading statistics…`}
+				</p>
+			</SectionBase>
+		);
 
 	const viewsSeries = daily?.map((day) => day.views) ?? [];
 	const downloadsSeries = daily?.map((day) => day.downloads) ?? [];

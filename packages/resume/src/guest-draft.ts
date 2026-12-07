@@ -8,7 +8,14 @@ export const GUEST_PHOTO_LIMIT = 10 * 1024 * 1024;
 export const guestPhotoSchema = z
 	.object({
 		mime: z.enum(["image/png", "image/jpeg", "image/webp", "image/gif"]),
-		base64: z.string().regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/),
+		base64: z.string().refine((value) => {
+			const padding = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0;
+			return (
+				value.length % 4 === 0 &&
+				(value.length / 4) * 3 - padding <= GUEST_PHOTO_LIMIT &&
+				/^[A-Za-z0-9+/]*={0,2}$/.test(value)
+			);
+		}),
 	})
 	.strict();
 export const guestSnapshotSchema = z
@@ -22,8 +29,30 @@ export const guestSnapshotSchema = z
 	.strict()
 	.refine((value) => value.data.picture.url === "", "Portable photos must use embedded bytes, not URLs");
 export type GuestSnapshot = z.infer<typeof guestSnapshotSchema>;
-export const guestActionSchema = z.enum(["save", "pdf", "docx", "markdown", "json", "print"]);
+export const guestActionSchema = z.enum([
+	"save",
+	"ai",
+	"sharing",
+	"ats",
+	"statistics",
+	"pdf",
+	"docx",
+	"markdown",
+	"json",
+	"print",
+]);
 export type GuestAction = z.infer<typeof guestActionSchema>;
+export type GuestPanel = Extract<GuestAction, "ai" | "sharing" | "ats" | "statistics">;
+export function isGuestPanel(action: GuestAction): action is GuestPanel {
+	return action === "ai" || action === "sharing" || action === "ats" || action === "statistics";
+}
+const guestExportOptionsSchema = z
+	.object({
+		target: z.enum(["resume", "cover-letter"]),
+		includeCoverLetterHeader: z.boolean().optional(),
+	})
+	.strict();
+export type GuestExportOptions = z.infer<typeof guestExportOptionsSchema>;
 export const guestOperationSchema = z
 	.object({
 		id: z.uuid(),
@@ -34,6 +63,7 @@ export const guestOperationSchema = z
 		fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
 		snapshot: guestSnapshotSchema,
 		action: guestActionSchema,
+		exportOptions: guestExportOptionsSchema.optional(),
 		createdAt: z.number().finite(),
 		state: z.enum(["auth", "confirm", "claiming", "claimed", "attempted", "cancelled"]),
 		accountId: z.string().optional(),

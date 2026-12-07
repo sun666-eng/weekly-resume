@@ -35,6 +35,7 @@ import {
 import { FitOnePageButton } from "@/features/resume/builder/fit-button";
 import { useGuestEditor } from "@/features/resume/guest/context";
 import { authClient } from "@/libs/auth/client";
+import { useBuilderPanel } from "./panel-context";
 
 type BuilderDockProps = {
 	pageLayout: BuilderPreviewPageLayout;
@@ -47,6 +48,8 @@ export function BuilderDock({ pageLayout, onTogglePageLayout, onFitToView, onAct
 	const guest = useGuestEditor();
 	const { data: session } = authClient.useSession();
 	// Narrow slices: selecting the whole resume re-renders the dock on every keystroke.
+	const panel = useBuilderPanel();
+	const isPublic = useCurrentBuilderResumeSelector((resume) => resume.isPublic === true);
 	const resumeSlug = useCurrentBuilderResumeSelector((resume) => resume.slug);
 	const resumeId = useCurrentBuilderResumeSelector((resume) => resume.id);
 	const navigate = useNavigate();
@@ -105,10 +108,10 @@ export function BuilderDock({ pageLayout, onTogglePageLayout, onFitToView, onAct
 				/>
 				<DockIcon
 					icon={ChatCircleDotsIcon}
-					title={guest ? t`Sign in to use AI` : t`Open AI agent`}
+					title={guest ? t`Open AI assistant` : t`Open AI agent`}
 					onClick={() => {
 						if (guest) {
-							guest.showHelp("AI");
+							void guest.requestAction("ai");
 							return;
 						}
 						if (!resumeId) return;
@@ -118,13 +121,20 @@ export function BuilderDock({ pageLayout, onTogglePageLayout, onFitToView, onAct
 				<div className="mx-1 h-8 w-px bg-border" />
 				<DockIcon
 					icon={LinkSimpleIcon}
-					title={t`Copy URL`}
+					title={!isPublic || guest ? t`Sharing` : t`Copy URL`}
 					onClick={async () => {
 						if (guest) {
-							guest.showHelp("分享");
+							void guest.requestAction("sharing");
 							return;
 						}
-						await copyToClipboard(publicUrl);
+						if (!isPublic || !publicUrl) {
+							panel?.setPanel("sharing");
+							return;
+						}
+						if (!(await copyToClipboard(publicUrl))) {
+							toast.add({ type: "error", description: t`Could not copy the link.` });
+							return;
+						}
 						toast.add({ type: "success", description: t`Resume link copied to clipboard.` });
 					}}
 				/>

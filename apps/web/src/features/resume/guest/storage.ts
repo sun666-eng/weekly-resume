@@ -36,9 +36,11 @@ async function transaction<T>(run: (store: IDBObjectStore, done: (value: T) => v
 			database.close();
 			resolve(result);
 		};
-		tx.onabort = tx.onerror = () => {
+		tx.onabort = () => {
 			database.close();
-			reject(new GuestStorageConflict("LOCAL_WRITE_FAILED_OR_CHANGED"));
+			reject(
+				tx.error?.name === "QuotaExceededError" ? tx.error : new GuestStorageConflict("LOCAL_WRITE_FAILED_OR_CHANGED"),
+			);
 		};
 		try {
 			run(tx.objectStore("records"), (value) => {
@@ -56,14 +58,18 @@ export const readGuestRaw = () =>
 		request.onsuccess = () => done(request.result);
 	});
 
-export function openGuestRecord(candidate: GuestRecord | null, tabId: string): Promise<GuestRecord | null> {
+export function openGuestRecord(
+	candidate: GuestRecord | null,
+	tabId: string,
+	expected?: Pick<GuestRecord, "draftId" | "epoch">,
+): Promise<GuestRecord | null> {
 	return transaction((store, done) => {
 		const request = store.get("active");
 		request.onsuccess = () => {
 			try {
 				const existing = request.result != null ? guestRecordSchema.parse(request.result) : null;
 				const value = existing ?? candidate;
-				if (!value) {
+				if (!value || (expected && (value.draftId !== expected.draftId || value.epoch !== expected.epoch))) {
 					done(null);
 					return;
 				}
@@ -84,8 +90,13 @@ export function openGuestRecord(candidate: GuestRecord | null, tabId: string): P
 	});
 }
 
-export function writeGuestRecord(base: GuestRecord, snapshot: GuestRecord["snapshot"], tabId: string) {
-	return transaction<GuestRecord>((store, done) => {
+export async function writeGuestRecord(
+	base: GuestRecord,
+	snapshot: GuestRecord["snapshot"],
+	tabId: string,
+	canWrite?: () => boolean,
+) {
+	const record = await transaction<GuestRecord | null>((store, done) => {
 		const request = store.get("active");
 		request.onsuccess = () => {
 			const current = guestRecordSchema.safeParse(request.result);
@@ -94,9 +105,10 @@ export function writeGuestRecord(base: GuestRecord, snapshot: GuestRecord["snaps
 				current.data.draftId !== base.draftId ||
 				current.data.epoch !== base.epoch ||
 				current.data.revision !== base.revision ||
-				!current.data.writers.includes(tabId)
+				!current.data.writers.includes(tabId) ||
+				(canWrite && !canWrite())
 			) {
-				store.transaction.abort();
+				done(null);
 				return;
 			}
 			const next = { ...current.data, snapshot, revision: current.data.revision + 1, savedAt: Date.now() };
@@ -104,6 +116,8 @@ export function writeGuestRecord(base: GuestRecord, snapshot: GuestRecord["snaps
 			done(next);
 		};
 	});
+	if (!record) throw new GuestStorageConflict("LOCAL_VERSION_CHANGED");
+	return record;
 }
 
 /** Only remove proven inactive writers, never data or a registration on a newer draft revision. */
@@ -172,9 +186,24 @@ export const retireGuestRecord = (base: GuestRecord, tabId: string) =>
 					done(true);
 					return;
 				}
-				if (String(item.key).startsWith("operation:") && item.value.draftId === base.draftId) item.delete();
+				if (
+					(String(item.key).startsWith("operation:") || String(item.key).startsWith("claim-key:")) &&
+					item.value.draftId === base.draftId
+				)
+					item.delete();
 				item.continue();
 			};
+		};
+	});
+
+// Remember the key of an explicitly requested copy, even when its response is lost.
+const claimKey = (draftId: string, epoch: string, accountId: string) => `claim-key:${draftId}:${epoch}:${accountId}`;
+export const readGuestClaimKey = (draftId: string, epoch: string, accountId: string) =>
+	transaction<string | undefined>((store, done) => {
+		const request = store.get(claimKey(draftId, epoch, accountId));
+		request.onsuccess = () => {
+			const parsed = z.uuid().safeParse(request.result?.claimId);
+			done(parsed.success ? parsed.data : undefined);
 		};
 	});
 
@@ -193,6 +222,8 @@ export const putGuestOperation = (operation: z.infer<typeof guestOperationSchema
 					old.fingerprint !== value.fingerprint ||
 					old.createdAt !== value.createdAt ||
 					old.action !== value.action ||
+					old.exportOptions?.target !== value.exportOptions?.target ||
+					old.exportOptions?.includeCoverLetterHeader !== value.exportOptions?.includeCoverLetterHeader ||
 					(old.accountId && value.accountId !== old.accountId) ||
 					(old.state === "cancelled" && value.state !== "cancelled") ||
 					(old.state === "attempted" && value.state !== "attempted" && value.state !== "cancelled"))
@@ -201,6 +232,14 @@ export const putGuestOperation = (operation: z.infer<typeof guestOperationSchema
 				return;
 			}
 			store.put(value, `operation:${value.id}`);
+			if (value.claimId && value.accountId && value.state === "claiming") {
+				const key = claimKey(value.draftId, value.epoch, value.accountId);
+				const previous = store.get(key);
+				previous.onsuccess = () => {
+					if (!previous.result || previous.result.createdAt <= value.createdAt)
+						store.put({ draftId: value.draftId, claimId: value.claimId, createdAt: value.createdAt }, key);
+				};
+			}
 			done();
 		};
 	});
