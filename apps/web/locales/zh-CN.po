@@ -8919,3 +8919,15 @@ msgstr "正在检查 AI 服务是否可用…"
 
 msgid "Secure storage for personal AI keys is unavailable. Please contact the site administrator."
 msgstr "个人 AI 密钥的安全存储服务暂不可用。请联系网站管理员。"
+
+msgid "Another tab updated this draft. Cancel the import, back up any edits on this page, then refresh and reselect the file."
+msgstr "另一标签页更新了草稿。请取消导入，如本页有需保留的编辑，请先备份，再刷新并重新选择文件。"
+
+msgid "Could not save the replacement in this browser. Check the available storage and reopen the draft to check for newer edits."
+msgstr "未能在此浏览器中保存导入内容。请检查可用存储空间，重新打开草稿并核对是否有新修改。"
+
+msgid "The photo could not be imported. Choose a readable photo of at most 10 MiB and try again."
+msgstr "无法导入照片。请选择可正常读取且不超过 10 MiB 的照片后重试。"
+
+msgid "This browser has too little storage for the import. Free some space and try again."
+msgstr "浏览器存储空间不足，无法导入。请释放一些空间后重试。"

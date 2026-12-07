@@ -147,6 +147,6 @@ export function documentToLines(doc: ExtractedDocument): string[] {
 	return result.filter(Boolean);
 }
 
-export async function extractPdfLines(file: File): Promise<string[]> {
-	return documentToLines(buildExtractedDocument(await extractPdf(file, { operatorBudgetMs: 0 })));
+export async function extractPdfLines(file: File, options?: Parameters<typeof extractPdf>[1]): Promise<string[]> {
+	return documentToLines(buildExtractedDocument(await extractPdf(file, { ...options, operatorBudgetMs: 0 })));
 }

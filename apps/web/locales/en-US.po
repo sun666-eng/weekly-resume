@@ -8841,3 +8841,15 @@ msgstr "Checking AI availability…"
 
 msgid "Secure storage for personal AI keys is unavailable. Please contact the site administrator."
 msgstr "Secure storage for personal AI keys is unavailable. Please contact the site administrator."
+
+msgid "Another tab updated this draft. Cancel the import, back up any edits on this page, then refresh and reselect the file."
+msgstr "Another tab updated this draft. Cancel the import, back up any edits on this page, then refresh and reselect the file."
+
+msgid "Could not save the replacement in this browser. Check the available storage and reopen the draft to check for newer edits."
+msgstr "Could not save the replacement in this browser. Check the available storage and reopen the draft to check for newer edits."
+
+msgid "The photo could not be imported. Choose a readable photo of at most 10 MiB and try again."
+msgstr "The photo could not be imported. Choose a readable photo of at most 10 MiB and try again."
+
+msgid "This browser has too little storage for the import. Free some space and try again."
+msgstr "This browser has too little storage for the import. Free some space and try again."
