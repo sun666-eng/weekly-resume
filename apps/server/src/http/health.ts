@@ -70,6 +70,7 @@ export async function handleHealth() {
 
 	const headers = new Headers();
 	const body = JSON.stringify(checks);
+	headers.set("Cache-Control", "no-store");
 	headers.set("Content-Type", "application/json; charset=UTF-8");
 	headers.set("Content-Length", Buffer.byteLength(body, "utf-8").toString());
 
