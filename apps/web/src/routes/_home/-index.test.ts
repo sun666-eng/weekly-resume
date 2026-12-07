@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+
 import { describe, expect, it, vi } from "vitest";
 import { defaultResumeData } from "@reactive-resume/schema/resume/default";
 
@@ -14,6 +16,24 @@ vi.mock("@/features/homepage/page", () => ({ Homepage: () => null }));
 const { Route } = await import("./index");
 
 describe("home root mode", () => {
+	it("consumes the server marketing marker once, then checks root mode on subsequent loads", async () => {
+		const marker = document.createElement("meta");
+		marker.name = "weekly-marketing-home";
+		document.head.appendChild(marker);
+		const fetchQuery = vi.fn().mockResolvedValue({ status: "unavailable" });
+		const loader = Route.options.loader;
+		if (typeof loader !== "function") throw new Error("Missing home loader");
+		const args = { context: { queryClient: { fetchQuery } } } as never;
+		try {
+			expect(await loader(args)).toEqual({ root: { status: "disabled" } });
+			expect(marker.isConnected).toBe(false);
+			expect(fetchQuery).not.toHaveBeenCalled();
+			expect(await loader(args)).toEqual({ root: { status: "unavailable" } });
+			expect(fetchQuery).toHaveBeenCalledOnce();
+		} finally {
+			marker.remove();
+		}
+	});
 	it("uses server canonical root for public metadata", async () => {
 		const head = await Route.options.head?.({
 			loaderData: {

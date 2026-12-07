@@ -8,7 +8,7 @@ import { I18nProvider } from "@lingui/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const mocks = vi.hoisted(() => ({ publicClient: vi.fn(), consent: vi.fn() }));
-vi.mock("@/libs/auth/client", () => ({ authClient: { oauth2: mocks } }));
+vi.mock("@/libs/auth/oauth-client", () => ({ oauthClient: mocks }));
 const { OAuthConsentPage } = await import("./consent");
 const oauthQuery =
 	"client_id=client&scope=openid+profile+email+offline_access&resource=one&resource=two&exp=123&sig=signed";

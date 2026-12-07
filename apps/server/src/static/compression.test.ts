@@ -19,6 +19,7 @@ beforeAll(async () => {
 	for (const folder of ["assets", "fonts", "pdfjs"]) await mkdir(join(root, folder));
 	for (const file of [
 		"assets/test.js",
+		"assets/pdf.worker-test.mjs",
 		"assets/test.css",
 		"assets/test.svg",
 		"assets/test.json",
@@ -67,22 +68,27 @@ describe("precompressed static HTTP responses", () => {
 			(encoding === "br" ? brotliDecompressSync(bytes) : encoding === "gzip" ? gunzipSync(bytes) : bytes).toString(),
 		).toBe(source);
 	});
-	it.each(["assets/test.css", "assets/test.svg", "assets/test.json", "fonts/test.ttf", "pdfjs/test.mjs"])(
-		"preserves original MIME and cache policy for %s",
-		async (path) => {
-			const plain = await app.request(`/${path}`);
-			const compressed = await app.request(`/${path}`, { headers: { "Accept-Encoding": "br" } });
-			expect(compressed.headers.get("Content-Type")).toBe(plain.headers.get("Content-Type"));
-			expect(compressed.headers.get("Content-Type")).not.toBe("application/octet-stream");
-			expect(compressed.headers.get("Cache-Control")).toBe(
-				path.startsWith("assets/")
-					? "public, max-age=31536000, immutable"
-					: "public, max-age=2592000, stale-while-revalidate=86400",
-			);
-			await plain.arrayBuffer();
-			await compressed.arrayBuffer();
-		},
-	);
+	it.each([
+		"assets/pdf.worker-test.mjs",
+		"assets/test.css",
+		"assets/test.svg",
+		"assets/test.json",
+		"fonts/test.ttf",
+		"pdfjs/test.mjs",
+	])("preserves original MIME and cache policy for %s", async (path) => {
+		const plain = await app.request(`/${path}`);
+		const compressed = await app.request(`/${path}`, { headers: { "Accept-Encoding": "br" } });
+		expect(compressed.headers.get("Content-Encoding")).toBe("br");
+		expect(compressed.headers.get("Content-Type")).toBe(plain.headers.get("Content-Type"));
+		expect(compressed.headers.get("Content-Type")).not.toBe("application/octet-stream");
+		expect(compressed.headers.get("Cache-Control")).toBe(
+			path.startsWith("assets/")
+				? "public, max-age=31536000, immutable"
+				: "public, max-age=2592000, stale-while-revalidate=86400",
+		);
+		await plain.arrayBuffer();
+		await compressed.arrayBuffer();
+	});
 	it("serves matching HEAD headers without a body", async () => {
 		const options = { headers: { "Accept-Encoding": "br" } };
 		const get = await app.request("/assets/test.js", options);

@@ -91,7 +91,8 @@ export function RegisterPage({ disableEmailAuth, smtpEnabled }: Props) {
 
 			if (isOAuthRedirect(data)) return;
 			if (createPrompt && oauthOptions.oauth_query) {
-				const continuation = await authClient.oauth2.continue({ created: true, oauth_query: oauthOptions.oauth_query });
+				const { oauthClient } = await import("@/libs/auth/oauth-client");
+				const continuation = await oauthClient.continue({ created: true, oauth_query: oauthOptions.oauth_query });
 				if (continuation.error) {
 					toast.add({
 						type: "error",

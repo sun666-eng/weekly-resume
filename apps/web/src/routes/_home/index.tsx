@@ -16,9 +16,15 @@ const PublicResumePage = lazyRouteComponent(() => import("@/features/resume/publ
 
 export const Route = createFileRoute("/_home/")({
 	component: RouteComponent,
-	loader: async ({ context }) => ({
-		root: await context.queryClient.fetchQuery(orpc.resume.getRoot.queryOptions({ staleTime: 0 })),
-	}),
+	loader: async ({ context }) => {
+		const marker =
+			typeof document === "undefined" ? null : document.querySelector('meta[name="weekly-marketing-home"]');
+		if (marker && window.location.pathname === "/") {
+			marker.remove();
+			return { root: { status: "disabled" as const } };
+		}
+		return { root: await context.queryClient.fetchQuery(orpc.resume.getRoot.queryOptions({ staleTime: 0 })) };
+	},
 	onError: (error) => {
 		if (error instanceof ORPCError && error.code === "NEED_PASSWORD") {
 			const { username, slug } = error.data as { username: string; slug: string };

@@ -9,6 +9,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { getMimeType } from "hono/utils/mime";
 import { env } from "@reactive-resume/env/server";
 import { APP_NAME } from "@reactive-resume/utils/brand";
+import { defaultLocale, isLocale } from "@reactive-resume/utils/locale";
 
 function resolveWebDistPath() {
 	const candidates = [
@@ -24,6 +25,48 @@ function resolveWebDistPath() {
 }
 
 const staticRoot = resolveWebDistPath();
+type WebManifest = Record<string, { file: string; imports?: string[]; css?: string[] }>;
+let marketingAssets: Promise<WebManifest | undefined> | undefined;
+
+function requestLocale(request: Request) {
+	const cookie = /(?:^|;\s*)locale=([^;]*)/.exec(request.headers.get("cookie") ?? "")?.[1] ?? "";
+	try {
+		const locale = decodeURIComponent(cookie);
+		return isLocale(locale) ? locale : defaultLocale;
+	} catch {
+		return defaultLocale;
+	}
+}
+
+async function marketingPreloads(request: Request, html: string) {
+	marketingAssets ??= fs
+		.readFile(`${staticRoot}/.vite/manifest.json`, "utf8")
+		.then((text) => JSON.parse(text) as WebManifest)
+		.catch(() => {
+			marketingAssets = undefined;
+			return undefined;
+		});
+	const assets = await marketingAssets;
+	if (!assets) return "";
+	const visited = new Set<string>();
+	const files = new Set<string>();
+	function visit(key: string) {
+		const chunk = assets?.[key];
+		if (!chunk || visited.has(key)) return;
+		visited.add(key);
+		files.add(chunk.file);
+		for (const css of chunk.css ?? []) files.add(css);
+		for (const dependency of chunk.imports ?? []) visit(dependency);
+	}
+	visit("src/routes/_home/index.tsx?tsr-split=component");
+	visit("src/routes/_home/route.tsx?tsr-split=component");
+	visit(`locales/${requestLocale(request)}.po`);
+	return Array.from(files, (file) => {
+		if (!/^assets\/[\w.-]+\.(?:js|css)$/.test(file) || html.includes(`="/${file}"`)) return "";
+		const attributes = file.endsWith(".css") ? 'rel="preload" as="style"' : 'rel="modulepreload"';
+		return `<link ${attributes} crossorigin href="/${file}">`;
+	}).join("");
+}
 const indexHtmlPath = `${staticRoot}/index.html`;
 const noindexShellPrefixes = ["/auth", "/dashboard", "/builder", "/local-draft", "/agent", "/templates"];
 /**
@@ -251,7 +294,7 @@ const brotliAsync = promisify(brotliCompress);
 const gzipAsync = promisify(gzip);
 const isStreamingPath = (path: string) => path.startsWith("/api/rpc") || path.startsWith("/mcp");
 const isCompressibleAsset = (path: string) =>
-	/^\/assets\/.*\.(?:js|css|svg|json)$/.test(path) ||
+	/^\/assets\/.*\.(?:m?js|css|svg|json)$/.test(path) ||
 	/^\/pdfjs\/.*\.(?:mjs|js|css)$/.test(path) ||
 	/^\/fonts\/.*\.ttf$/.test(path);
 
@@ -279,8 +322,14 @@ function varyByEncoding(headers: Headers) {
 }
 
 function staticCacheHeaders(path: string, context: Context) {
-	if (path.startsWith("/assets/") || /^\/videos\/.*-v\d+\.(?:mp4|webp)$/.test(path)) {
+	if (
+		path.startsWith("/assets/") ||
+		/^\/templates\/(?:zh-CN\/)?thumbs\/\w+-v\d+\.webp$/.test(path) ||
+		/^\/videos\/.*-v\d+\.(?:mp4|webp)$/.test(path)
+	) {
 		context.header("Cache-Control", "public, max-age=31536000, immutable");
+	} else if (path.startsWith("/templates/") || path.startsWith("/icon/")) {
+		context.header("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
 	} else if (path.startsWith("/pdfjs/") || path.startsWith("/fonts/")) {
 		context.header("Cache-Control", "public, max-age=2592000, stale-while-revalidate=86400");
 	}
@@ -395,7 +444,16 @@ export async function handleWebApp(request: Request, options: { indexHtmlPath?: 
 	const headers = getFallbackResponseHeaders(pathname);
 	if (!headers) return notFoundResponse({ head: isHead, noindex: true });
 
-	if (isHead) return new Response(null, { status: 200, headers: { ...headers, Vary: "Accept-Encoding" } });
+	if (isHead)
+		return new Response(null, {
+			status: 200,
+			headers: {
+				...headers,
+				...(pathname === "/" && !env.ROOT_RESUME_ID?.trim()
+					? { "Cache-Control": "no-cache", Vary: "Cookie, Accept-Encoding" }
+					: { Vary: "Accept-Encoding" }),
+			},
+		});
 
 	const html = await fs.readFile(options.indexHtmlPath ?? indexHtmlPath, "utf-8");
 	const canonicalUrl = new URL("/", env.APP_URL).toString();
@@ -411,7 +469,12 @@ export async function handleWebApp(request: Request, options: { indexHtmlPath?: 
 	}
 
 	if (pathname === "/") {
-		return htmlResponse(request, html.replace("</head>", `${createRootSeoMarkup(canonicalUrl)}</head>`), headers);
+		const markup = `<meta name="weekly-marketing-home" content="1">${await marketingPreloads(request, html)}${createRootSeoMarkup(canonicalUrl)}`;
+		return htmlResponse(request, html.replace("</head>", `${markup}</head>`), {
+			...headers,
+			Vary: "Cookie",
+			"Cache-Control": "no-cache",
+		});
 	}
 
 	if (pathname === "/ats-checker") {

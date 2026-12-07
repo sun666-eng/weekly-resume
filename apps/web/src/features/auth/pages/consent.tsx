@@ -3,7 +3,7 @@ import { Trans } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@reactive-resume/ui/components/button";
-import { authClient } from "@/libs/auth/client";
+import { oauthClient } from "@/libs/auth/oauth-client";
 import { isOAuthRedirect } from "../redirect";
 
 type OAuthConsentPageProps = {
@@ -27,7 +27,7 @@ export function OAuthConsentPage({ oauthQuery, email }: OAuthConsentPageProps) {
 		enabled: validRequest,
 		retry: false,
 		queryFn: async () => {
-			const { data, error } = await authClient.oauth2.publicClient({ query: { client_id: clientId } });
+			const { data, error } = await oauthClient.publicClient({ query: { client_id: clientId } });
 			if (error || !data) throw new Error(t`This connection request is invalid or has expired.`);
 			return data;
 		},
@@ -40,7 +40,7 @@ export function OAuthConsentPage({ oauthQuery, email }: OAuthConsentPageProps) {
 		try {
 			// This is the only point that grants access: an explicit button press.
 			// Better Auth validates the signed request, session, and request origin.
-			const { data, error } = await authClient.oauth2.consent({ accept, oauth_query: oauthQuery });
+			const { data, error } = await oauthClient.consent({ accept, oauth_query: oauthQuery });
 			if (error || !isOAuthRedirect(data)) {
 				setError(t`Could not complete this connection. Restart the connection from your client and try again.`);
 				setPending(false);

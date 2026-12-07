@@ -5,7 +5,7 @@ import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 
 const root = fileURLToPath(new URL("../apps/web/dist/", import.meta.url));
 const groups = [
-	["assets", /\.(?:js|css|svg|json)$/],
+	["assets", /\.(?:m?js|css|svg|json)$/],
 	["pdfjs", /\.(?:mjs|js|css)$/],
 	["fonts", /\.ttf$/],
 ];

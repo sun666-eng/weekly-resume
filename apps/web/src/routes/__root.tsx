@@ -37,7 +37,7 @@ type RouterContext = {
 	queryClient: QueryClient;
 	session: AuthSession | null;
 	flags: FeatureFlags;
-	resolveRootContext: () => ReturnType<typeof loadRootContext>;
+	resolveRootContext: (pathname: string) => ReturnType<typeof loadRootContext>;
 };
 
 const appName = APP_NAME;
@@ -83,7 +83,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 			],
 		};
 	},
-	beforeLoad: ({ context }) => context.resolveRootContext(),
+	beforeLoad: ({ context, location }) => context.resolveRootContext(location.pathname),
 });
 
 function RootComponent() {

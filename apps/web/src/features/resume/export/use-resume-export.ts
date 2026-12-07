@@ -14,7 +14,9 @@ import { client } from "@/libs/orpc/client";
 import { createSectionTitleResolverForLocale } from "@/libs/resume/section-title-locale";
 import { useGuestEditor } from "../guest/context";
 import { prepareDocxPhoto } from "./docx-photo";
-import { createResumePdfBlob } from "./pdf-document";
+
+const createResumePdfBlob = async (...args: Parameters<typeof import("./pdf-document").createResumePdfBlob>) =>
+	(await import("./pdf-document")).createResumePdfBlob(...args);
 
 /**
  * Section titles are stored empty by default and resolved (locale-aware) at render time. PDF does

@@ -2,6 +2,7 @@ import { createRouter } from "@tanstack/react-router";
 import { ErrorScreen } from "./components/layout/error-screen";
 import { LoadingScreen } from "./components/layout/loading-screen";
 import { NotFoundScreen } from "./components/layout/not-found-screen";
+import { authClient } from "./libs/auth/client";
 import { orpc } from "./libs/orpc/client";
 import { getQueryClient } from "./libs/query/client";
 import { loadRootContext } from "./libs/root-context";
@@ -15,11 +16,44 @@ export const getRouter = async () => {
 		if (error instanceof TypeError && error.message === "Load failed") return loadRootContext();
 		throw error;
 	});
-	let initialContext = { theme, locale, session, flags } as Awaited<ReturnType<typeof loadRootContext>> | undefined;
-	const resolveRootContext = () => {
-		const bootstrap = initialContext;
-		initialContext = undefined;
-		return bootstrap ? Promise.resolve(bootstrap) : loadRootContext();
+	let verifiedAt = Date.now();
+	let verified = session;
+	let first = true;
+	let previousPath = "";
+	let pending: ReturnType<typeof loadRootContext> | undefined;
+	const resolveRootContext = (pathname: string) => {
+		const fromAuth = previousPath.startsWith("/auth/");
+		previousPath = pathname;
+		if (first) {
+			first = false;
+			return Promise.resolve({ theme, locale, session, flags });
+		}
+		const live = authClient.$store.atoms.session.get();
+		const current = live.data as typeof session;
+		// Only share a recent, settled lookup while the identity and session still agree.
+		// Auth callbacks, expiry and changes in the Better Auth observable force a fresh read.
+		if (
+			!fromAuth &&
+			!pathname.startsWith("/auth/") &&
+			!live.isPending &&
+			!live.isRefetching &&
+			!live.error &&
+			Date.now() - verifiedAt < 15_000 &&
+			(current?.session.id ?? null) === (verified?.session.id ?? null) &&
+			(!current || new Date(current.session.expiresAt).getTime() > Date.now())
+		) {
+			return loadRootContext({ session: current });
+		}
+		pending ??= loadRootContext()
+			.then((context) => {
+				verified = context.session;
+				verifiedAt = Date.now();
+				return context;
+			})
+			.finally(() => {
+				pending = undefined;
+			});
+		return pending;
 	};
 
 	const router = createRouter({

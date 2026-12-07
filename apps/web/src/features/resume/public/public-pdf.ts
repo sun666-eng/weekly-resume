@@ -1,5 +1,4 @@
 import type { ResumeData } from "@reactive-resume/schema/resume/data";
-import { createResumePdfBlob } from "@/features/resume/export/pdf-document";
 
 export type PublicResumePdfOptions = {
 	publicResume: {
@@ -21,6 +20,7 @@ export async function resolvePublicResumePdfBlob({
 	publicResume,
 }: PublicResumePdfOptions & { data: ResumeData }): Promise<Blob> {
 	try {
+		const { createResumePdfBlob } = await import("@/features/resume/export/pdf-document");
 		return await createResumePdfBlob(data);
 	} catch {
 		return fetchPublicResumePdf(publicResume);

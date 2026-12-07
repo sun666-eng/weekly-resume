@@ -34,10 +34,10 @@ vi.mock("@tanstack/react-router", () => ({
 	),
 }));
 vi.mock("@/libs/orpc/client", () => ({ orpc: { auth: { providers: { list: { queryOptions: () => ({}) } } } } }));
+vi.mock("@/libs/auth/oauth-client", () => ({ oauthClient: { continue: mocks.continueOAuth } }));
 vi.mock("@/libs/auth/client", () => ({
 	authClient: {
 		signUp: { email: mocks.signup },
-		oauth2: { continue: mocks.continueOAuth },
 		twoFactor: { verifyTotp: mocks.verifyTotp, verifyBackupCode: mocks.verifyBackupCode },
 		signIn: { email: mocks.email, username: mocks.username, social: mocks.social, passkey: mocks.passkey },
 	},
