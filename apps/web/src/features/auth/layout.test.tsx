@@ -40,8 +40,19 @@ describe("AuthLayout", () => {
 		expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
 	});
 
-	it("returns directly to the active local draft without re-triggering afterLogin when navigated from guest builder", () => {
-		mocks.callbackURL = "/local-draft/edit/draft-abc?afterLogin=claim";
+	it("returns to local draft entry with trailing slash", () => {
+		mocks.callbackURL = "/local-draft/";
+		render(
+			<I18nProvider i18n={i18n}>
+				<AuthLayout />
+			</I18nProvider>,
+		);
+
+		expect(screen.getByRole("link", { name: "Back to local draft" })).toHaveAttribute("href", "/local-draft");
+	});
+
+	it.each(["", "/"])("returns to the active draft without replaying the operation, trailing slash %s", (slash) => {
+		mocks.callbackURL = `/local-draft/edit/draft-abc${slash}?operation=12223de3-9247-4abc-b567-6a24de05ebda`;
 		render(
 			<I18nProvider i18n={i18n}>
 				<AuthLayout />

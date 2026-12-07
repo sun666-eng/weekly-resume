@@ -56,3 +56,15 @@ describe("passkey OAuth context", () => {
 		});
 	});
 });
+
+it("preserves a validated draft callback through reset and provider errors", async () => {
+	const { keepAuthSearch, getAuthErrorCallback } = await import("./redirect");
+	const callbackURL = "/local-draft/edit/draft?operation=opaque";
+	expect(keepAuthSearch({ callbackURL, reauthenticate: true })).toEqual({ callbackURL, reauthenticate: true });
+	expect(
+		new URL(getAuthErrorCallback(callbackURL).errorCallbackURL ?? "", "https://example.test").searchParams.get(
+			"callbackURL",
+		),
+	).toBe(callbackURL);
+	expect(getAuthErrorCallback("//outside.example")).toEqual({});
+});

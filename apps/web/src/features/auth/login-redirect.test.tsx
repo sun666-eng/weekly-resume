@@ -108,6 +108,7 @@ describe("OAuth callback after sign-in", () => {
 		await waitFor(() =>
 			expect(mocks.social).toHaveBeenCalledWith({
 				provider,
+				errorCallbackURL: `/auth/error?${new URLSearchParams({ callbackURL: mocks.callbackURL })}`,
 				callbackURL: mocks.callbackURL,
 				oauth_query: mocks.callbackURL.split("?")[1],
 			}),

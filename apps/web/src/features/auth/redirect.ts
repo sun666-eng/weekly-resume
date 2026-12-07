@@ -61,3 +61,17 @@ export function getOAuthPasskeyOptions(callbackURL: unknown) {
 		},
 	};
 }
+
+/** Forward only the validated auth flow when leaving an error or reset form. */
+export function keepAuthSearch(search: { callbackURL?: string; reauthenticate?: boolean }) {
+	return { callbackURL: safeCallbackURL(search.callbackURL), reauthenticate: search.reauthenticate };
+}
+
+export function getAuthErrorCallback(callback: unknown, reauthenticate?: boolean) {
+	const callbackURL = safeCallbackURL(callback);
+	if (!callbackURL && !reauthenticate) return {};
+	const search = new URLSearchParams();
+	if (callbackURL) search.set("callbackURL", callbackURL);
+	if (reauthenticate) search.set("reauthenticate", "true");
+	return { errorCallbackURL: `/auth/error?${search}` };
+}

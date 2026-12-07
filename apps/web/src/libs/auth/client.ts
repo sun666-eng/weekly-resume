@@ -37,9 +37,10 @@ export const authClient = createAuthClient({
 						reauthenticate: new URLSearchParams(window.location.search).get("reauthenticate") === "true",
 						callbackURL: new URLSearchParams(window.location.search).get("callbackURL"),
 					});
-					const search = callbackURL
-						? `?${new URLSearchParams({ callbackURL, ...(reauthenticate ? { reauthenticate: "true" } : {}) })}`
-						: "";
+					const search =
+						callbackURL || reauthenticate
+							? `?${new URLSearchParams({ ...(callbackURL ? { callbackURL } : {}), ...(reauthenticate ? { reauthenticate: "true" } : {}) })}`
+							: "";
 					window.location.href = `/auth/verify-2fa${search}`;
 				}
 			},

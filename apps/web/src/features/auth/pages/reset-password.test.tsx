@@ -75,7 +75,7 @@ describe("ResetPasswordPage", () => {
 		await waitFor(() =>
 			expect(mocks.resetPassword).toHaveBeenCalledWith({ newPassword: "a".repeat(64), token: "valid-token" }),
 		);
-		expect(mocks.navigate).toHaveBeenCalledWith({ to: "/auth/login", replace: true });
+		expect(mocks.navigate).toHaveBeenCalledWith({ to: "/auth/login", replace: true, search: expect.any(Function) });
 		expect(mocks.addToast).toHaveBeenLastCalledWith(
 			expect.objectContaining({
 				type: "success",
@@ -126,7 +126,7 @@ describe("ResetPasswordPage", () => {
 				token: "fresh-token",
 			}),
 		);
-		expect(mocks.navigate).toHaveBeenCalledWith({ to: "/auth/login", replace: true });
+		expect(mocks.navigate).toHaveBeenCalledWith({ to: "/auth/login", replace: true, search: expect.any(Function) });
 	});
 
 	it("recovers when the reset request throws", async () => {

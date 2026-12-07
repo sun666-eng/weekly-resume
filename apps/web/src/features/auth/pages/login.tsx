@@ -239,7 +239,7 @@ export function LoginPage({ disableEmailAuth, disableSignups, smtpEnabled = fals
 										nativeButton={false}
 										className="h-auto p-0 text-xs leading-none"
 										render={
-											<Link to="/auth/forgot-password">
+											<Link to="/auth/forgot-password" search={{ callbackURL, reauthenticate }}>
 												<Trans comment="Link label to password reset page from login form">Forgot Password?</Trans>
 											</Link>
 										}
