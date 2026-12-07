@@ -11,7 +11,7 @@ export type Actor = {
 	frequency: number;
 };
 
-export function seededRandom(seed: number) {
+function seededRandom(seed: number) {
 	let state = seed >>> 0;
 	return () => {
 		state += 0x6d2b79f5;
@@ -29,7 +29,7 @@ export function wrapPosition(x: number, viewport: number, actorWidth: number, ov
 	return positiveModulo(x + padding, viewport + padding * 2) - padding;
 }
 
-export function actorCount(width: number) {
+function actorCount(width: number) {
 	return width < 600 ? 16 : Math.max(24, Math.min(40, Math.ceil(width / 52)));
 }
 

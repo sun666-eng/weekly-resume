@@ -33,7 +33,7 @@ export type ChinaRole = {
 	sourceIds: readonly string[];
 	lastReviewed: string;
 };
-export type ChinaSource = {
+type ChinaSource = {
 	id: string;
 	title: string;
 	publisher: string;

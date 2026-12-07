@@ -76,7 +76,8 @@
 				"docx-header-acceptance.mts",
 				"generate-pdf-icons.mjs",
 				"issue-labels.mjs"
-			]
+			],
+			"ignoreDependencies": ["phosphor-icons-react-pdf"]
 		},
 		"packages/api": {
 			"entry": ["tests/guest-photo-crash.ts"]

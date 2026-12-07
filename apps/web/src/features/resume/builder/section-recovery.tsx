@@ -16,7 +16,7 @@ import { PlacedCustomSection } from "@/routes/builder/$resumeId/-sidebar/left/se
 import { resolveLayoutSectionTitle } from "@/routes/builder/$resumeId/-sidebar/right/sections/layout/title";
 import { AddEditorSection, EditorScenarioPicker } from "./editor-scenario";
 
-export { getSidebarEntries, getVisibleLeftSidebarSections } from "@/libs/resume/sidebar-order";
+export { getVisibleLeftSidebarSections } from "@/libs/resume/sidebar-order";
 
 function focusSidebarSection(sectionId: string): void {
 	const editorTarget = document.getElementById(`sidebar-${sectionId}`);

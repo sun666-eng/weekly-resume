@@ -49,7 +49,7 @@ type CustomFieldContactItemProps = {
 	primitiveNodeKey?: string | undefined;
 };
 
-export const WebsiteContactItem = ({
+const WebsiteContactItem = ({
 	website,
 	contactName = "website",
 	style,
@@ -122,7 +122,7 @@ type EmailContactItemProps = {
 	primitiveNodeKey?: string | undefined;
 };
 
-export const EmailContactItem = ({
+const EmailContactItem = ({
 	email,
 	contactName = "email",
 	style,
@@ -153,7 +153,7 @@ type PhoneContactItemProps = {
 	primitiveNodeKey?: string | undefined;
 };
 
-export const PhoneContactItem = ({
+const PhoneContactItem = ({
 	phone,
 	contactName = "phone",
 	style,
@@ -171,35 +171,6 @@ export const PhoneContactItem = ({
 				{phone}
 			</Text>
 		</Link>
-	);
-};
-
-type LocationContactItemProps = {
-	location: string;
-	style?: ContactStyle;
-	textStyle?: ContactStyle;
-	iconColor?: string;
-	primitiveNodeKey?: string | undefined;
-};
-
-export const LocationContactItem = ({
-	location,
-	style,
-	textStyle,
-	iconColor,
-	primitiveNodeKey,
-}: LocationContactItemProps) => {
-	const keys = useContactNodeKeys("location", undefined, primitiveNodeKey);
-	const resolved = useResolvedNode(keys.primitiveNodeKey);
-	const visible = useSemanticNodeVisible(keys.primitiveNodeKey);
-	if (!location || !visible) return null;
-	return (
-		<View {...resolvedPdfFlowProps(resolved)} style={composeStyles(style, resolved.style)}>
-			<Icon nodeKey={keys.iconNodeKey} name="map-pin" {...(iconColor ? { color: iconColor } : {})} />
-			<Text nodeKey={keys.fieldNodeKey} {...(textStyle ? { style: textStyle } : {})}>
-				{location}
-			</Text>
-		</View>
 	);
 };
 
@@ -221,7 +192,7 @@ type TextContactItemProps = {
 	primitiveNodeKey?: string | undefined;
 };
 
-export const TextContactItem = ({
+const TextContactItem = ({
 	contactName,
 	text,
 	iconName = "info",

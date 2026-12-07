@@ -13,7 +13,7 @@ import { create } from "zustand/react";
 import { mergeResumeVersions } from "@reactive-resume/resume/merge";
 import { toast } from "@reactive-resume/ui/components/toast";
 import { orpc, streamClient } from "@/libs/orpc/client";
-import { clearRecoverableDraft, loadRecoverableDraft, saveRecoverableDraft } from "./draft-recovery";
+import { clearRecoverableDraft, saveRecoverableDraft } from "./draft-recovery";
 import { useFitState } from "./fit-state";
 
 export type Resume = {
@@ -476,10 +476,6 @@ export function bindRuntimeUser(id: string, userId: string) {
 }
 
 export type { RecoverableDraft };
-
-export function findRecoverableDraft(id: string, userId: string) {
-	return loadRecoverableDraft(userId, id);
-}
 
 export function discardRecoverableDraft(id: string, userId: string, draftId?: string) {
 	clearRecoverableDraft(userId, id, draftId);

@@ -10,7 +10,7 @@ import { wrap } from "./classes";
 
 // The statistics service caches these totals for six hours.
 const refreshInterval = 6 * 60 * 60 * 1000;
-export const MIN_COMMUNITY_TOTAL_TO_DISPLAY = 100;
+const MIN_COMMUNITY_TOTAL_TO_DISPLAY = 100;
 
 export function CommunityStats() {
 	const { i18n } = useLingui();
