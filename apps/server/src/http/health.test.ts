@@ -25,6 +25,7 @@ describe("health version reporting", () => {
 		const response = await handleHealth();
 
 		expect(response.status).toBe(200);
+		expect(response.headers.get("Cache-Control")).toBe("no-store");
 		expect(await response.json()).toMatchObject({ service: "weekly-resume", version: "9.8.7", status: "healthy" });
 	});
 
@@ -42,6 +43,7 @@ describe("health version reporting", () => {
 		const response = await handleHealth();
 
 		expect(response.status).toBe(503);
+		expect(response.headers.get("Cache-Control")).toBe("no-store");
 		expect(await response.json()).toMatchObject({ version: "9.8.7", status: "unhealthy" });
 	});
 	it.each(["database", "storage"])("keeps thrown %s error details in server logs only", async (dependency) => {
