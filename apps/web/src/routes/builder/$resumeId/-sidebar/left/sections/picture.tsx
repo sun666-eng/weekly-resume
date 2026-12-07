@@ -69,7 +69,7 @@ type PicturePreviewControlsProps = {
 	onUploadPicture: (event: React.ChangeEvent<HTMLInputElement>) => void;
 };
 
-export function PicturePreviewControls({
+function PicturePreviewControls({
 	fileInputRef,
 	normalizedPictureUrl,
 	picture,

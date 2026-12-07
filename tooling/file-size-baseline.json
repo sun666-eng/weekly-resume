@@ -11,7 +11,7 @@
 		"apps/web/src/features/applications/components/application-form-sheet.tsx": 476,
 		"apps/web/src/features/applications/components/table-view.tsx": 401,
 		"apps/web/src/features/homepage/resume-sculpture.tsx": 702,
-		"apps/web/src/features/resume/builder/draft.ts": 1041,
+		"apps/web/src/features/resume/builder/draft.ts": 1037,
 		"apps/web/src/features/resume/guest/editor.tsx": 1287,
 		"apps/web/src/features/resume/preview/resume-accessible-text.tsx": 454,
 		"apps/web/src/features/resume/stylesheet/editor.tsx": 575,

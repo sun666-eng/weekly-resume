@@ -6,6 +6,4 @@ export {
 	getAuthErrorMessage,
 	isAuthRateLimitError,
 	isInvalidResetTokenError,
-	parseRetryAfter,
-	resolveAuthErrorMessage,
 } from "@/libs/error-message";

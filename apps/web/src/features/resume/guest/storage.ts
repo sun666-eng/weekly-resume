@@ -13,7 +13,7 @@ export const guestRecordSchema = z
 	})
 	.strict();
 export type GuestRecord = z.infer<typeof guestRecordSchema>;
-export class GuestStorageConflict extends Error {}
+class GuestStorageConflict extends Error {}
 const DB_NAME = "weekly-resume-guest-v1";
 
 function openDatabase(): Promise<IDBDatabase> {

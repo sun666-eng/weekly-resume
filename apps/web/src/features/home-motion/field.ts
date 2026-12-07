@@ -1,6 +1,6 @@
 export type Rectangle = { x: number; y: number; width: number; height: number };
 
-export const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
+const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 export const smoothstep = (low: number, high: number, value: number) => {
 	const t = clamp01((value - low) / (high - low));
 	return t * t * (3 - 2 * t);

@@ -204,25 +204,29 @@ jobs:
         if: matrix.check == 'quality'
         run: pnpm run check:file-size
 
-      - name: Report dead code with knip
+      - name: Check unused files, exports, and unlisted dependencies (knip)
         if: matrix.check == 'quality'
-        # Diagnostic only until remaining unused exports and lockfile-backed dependencies are cleaned up.
+        run: pnpm exec knip --exclude dependencies --no-config-hints
+
+      - name: Report unused dependencies with knip
+        if: matrix.check == 'quality'
+        # Diagnostic only until remaining lockfile-backed unused dependencies are removed via pnpm remove.
         run: |
-          knip_log="$RUNNER_TEMP/knip-report.log"
-          if pnpm run knip >"$knip_log" 2>&1; then
+          knip_log="$RUNNER_TEMP/knip-deps.log"
+          if pnpm exec knip --include dependencies --no-config-hints >"$knip_log" 2>&1; then
             knip_status=0
           else
             knip_status=$?
           fi
           cat "$knip_log"
           if [ "$knip_status" -ne 0 ]; then
-            printf '::warning title=knip dead-code audit::exit=%s; diagnostic only until existing findings are cleaned up\n' "$knip_status"
+            printf '::warning title=knip unused dependencies::exit=%s; run pnpm remove when ready\n' "$knip_status"
           fi
           {
-            printf '\n### Dead-code audit (knip)\n\nExit code: %s.\n' "$knip_status"
+            printf '\n### Unused dependencies audit (knip)\n\nExit code: %s.\n' "$knip_status"
             if [ "$knip_status" -ne 0 ]; then
               printf '\n~~~text\n'
-              tail -n 60 "$knip_log"
+              tail -n 40 "$knip_log"
               printf '\n~~~\n'
             fi
           } >> "$GITHUB_STEP_SUMMARY"

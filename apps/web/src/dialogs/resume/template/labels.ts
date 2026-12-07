@@ -38,24 +38,6 @@ export function getHomepageTemplateOrder(_locale: string): Template[] {
 	return [...homepageTemplates];
 }
 
-const chineseReferenceTags: Partial<Record<Template, string[]>> = {
-	ditgar: ["学术", "双栏布局", "浅色侧栏"],
-	meowth: ["校园", "单栏布局", "照片"],
-	scizor: ["技术岗位", "单栏布局", "极简"],
-	rhyhorn: ["极简", "单栏布局", "紫色点缀"],
-	azurill: ["时间轴", "单栏布局", "照片"],
-	pikachu: ["蓝色横幅", "胶囊标题", "照片"],
-	onyx: ["商务", "单栏布局", "照片"],
-	gengar: ["深色侧栏", "双栏布局", "照片"],
-	lapras: ["分区卡片", "单栏布局", "照片"],
-	kakuna: ["视觉突出", "横幅标题", "照片"],
-	chikorita: ["青蓝点缀", "标签标题", "照片"],
-};
-
-export function getTemplateTags(template: Template, locale: string, fallback: readonly string[]): string[] {
-	return locale.startsWith("zh") ? (chineseReferenceTags[template] ?? [...fallback]) : [...fallback];
-}
-
 const chineseTemplateTags: Record<string, string> = {
 	"Two-column": "双栏布局",
 	Creative: "创意",
